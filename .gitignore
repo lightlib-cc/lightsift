@@ -3,3 +3,6 @@
 /build.ninja
 /.ninja_log
 /.ninja_deps
+ROADMAP.md
+docs/
+examples/
