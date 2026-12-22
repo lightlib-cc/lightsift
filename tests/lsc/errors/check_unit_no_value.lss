@@ -1,0 +1,3 @@
+# expect: 3:30: x is a unit with no value
+unit u limit 1 = "x";
+protocol p { let x = u; data(x); }

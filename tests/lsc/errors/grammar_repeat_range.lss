@@ -1,0 +1,4 @@
+# expect: 3:17: a repetition's element and what follows it can both start with 'x': the element through [a-z], and what follows through "x"
+# A count that isn't exact decides by the next byte.
+rule r = { [a-z]{1,3}; "x"; };
+unit u limit 9 = r;

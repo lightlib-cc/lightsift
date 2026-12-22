@@ -1,0 +1,21 @@
+struct pcap_file_header 48 8
+  0 4 uint32_t magic
+  4 4 uint8_t _pad0[4]
+  8 8 uint64_t byte_order
+  16 1 bool nanoseconds
+  17 1 uint8_t _pad1[1]
+  18 2 uint16_t version_major
+  20 2 uint16_t version_minor
+  22 2 uint8_t _pad2[2]
+  24 4 int32_t thiszone
+  28 4 uint32_t sigfigs
+  32 4 uint32_t snaplen
+  36 4 uint32_t network
+  40 8 uint64_t link_type
+struct pcap_record_header 16 4
+  0 4 uint32_t ts_sec
+  4 4 uint32_t ts_frac
+  8 4 uint32_t incl_len
+  12 4 uint32_t orig_len
+unit file_header pcap_file_header
+unit record_header pcap_record_header

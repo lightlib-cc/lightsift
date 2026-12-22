@@ -1,0 +1,2 @@
+# expect: 2:46: < <= > >= compare integers, not a span
+rule r = { a: bytes[1]; b: bytes[1]; check a < b; };

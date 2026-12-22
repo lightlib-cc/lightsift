@@ -1,0 +1,4 @@
+value #1 document {
+  value: string "\\ud83d\\ude00"@1
+}
+done

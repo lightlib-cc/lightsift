@@ -1,0 +1,10 @@
+value #1 flagged {
+  flags: 3
+  wide: {
+    v: 1
+  }
+  narrow: none
+  extra: "ab"@3
+  w: 1
+}
+done

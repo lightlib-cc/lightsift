@@ -1,0 +1,2 @@
+# expect: 2:22: an empty delimiter, which is found anywhere
+rule r = bytes until("");

@@ -1,0 +1,23 @@
+value #1 request_head {
+  method: "POST"@0
+  target: "/"@5
+  minor: 1
+  fields: [
+    {
+      name: "Host"@17
+      raw: " a"@22
+      value: "a"@23
+    }
+    {
+      name: "Transfer-Encoding"@26
+      raw: " chunked"@44
+      value: "chunked"@45
+    }
+  ]
+  te_count: 1
+  cl_count: 0
+  chunked: true
+  content_length: 0
+}
+data @59+5
+error MISMATCH @64 unit crlf

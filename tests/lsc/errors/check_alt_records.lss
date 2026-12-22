@@ -1,0 +1,2 @@
+# expect: 2:27: alternatives of two types, a record and another: tell them apart with a choice
+rule r = "a" { x: u8; } | "b" { x: u8; };

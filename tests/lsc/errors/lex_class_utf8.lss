@@ -1,0 +1,2 @@
+# expect: 2:11: a byte outside ASCII in a class: write it as \xHH
+rule r = [é];

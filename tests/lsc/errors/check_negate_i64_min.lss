@@ -1,0 +1,2 @@
+# expect: 2:11: constant arithmetic outside what an i64 holds
+const X = -(-9223372036854775808);

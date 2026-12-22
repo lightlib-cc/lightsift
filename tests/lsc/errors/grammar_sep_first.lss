@@ -1,0 +1,4 @@
+# expect: 3:12: a list that can be empty, and what follows it, can both start with 'a': its first element through [a-z], and what follows through "a"
+# A list that can be empty, and what follows it.
+rule r = { sep([a-z], ","){0,3}; "a"; };
+unit u limit 9 = r;

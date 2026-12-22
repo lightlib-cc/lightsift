@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Every build mode on both arches, against the pinned lightc, which
+  # configure builds in the same mode: configure, build, then ninja test.
+  # In the freestanding modes that runs tests/test_lsc.c on lightc's
+  # test.h and lsc's cases (tests/lsc/run.sh); in hosted mode, lsc's cases
+  # and tests/hosted.c under AddressSanitizer and UndefinedBehaviorSanitizer.
+  # hosted also runs with clang, which the fuzzers will need for libFuzzer.
+  # CFLAGS=-Werror makes every warning fail the cell.
+  build:
+    name: ${{ matrix.runner == 'ubuntu-24.04-arm' && 'aarch64' || 'x86_64' }} ${{ matrix.cc }} ${{ matrix.mode }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        mode: [debug, release, tiny, ubsan, hosted]
+        cc: [gcc-14]
+        include:
+          - { runner: ubuntu-24.04, mode: hosted, cc: clang }
+          - { runner: ubuntu-24.04-arm, mode: hosted, cc: clang }
+    env:
+      CC: ${{ matrix.cc }}
+      CFLAGS: -Werror
+      # GCC 14's AddressSanitizer on aarch64 spends nearly all its time
+      # allocating fake stacks, which catch a local used after its function
+      # returned: lsc --run --split over the slowest corpus input took more
+      # than 90 s there, against 2.8 s without them, and the cell ran out of
+      # time. Only that cell goes without them; the other hosted cells keep
+      # the check.
+      ASAN_OPTIONS: ${{ matrix.runner == 'ubuntu-24.04-arm' && matrix.cc == 'gcc-14' && 'detect_stack_use_after_return=0' || '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      # As lightbox's CI: apt asks a mirror that doesn't answer for 30 s three
+      # times, unless told otherwise.
+      - name: Install the toolchain
+        run: |
+          echo 'Acquire::Retries "3"; Acquire::http::Timeout "30"; Acquire::https::Timeout "30";' |
+            sudo tee /etc/apt/apt.conf.d/80-lightsift-ci > /dev/null
+          sudo apt-get update
+          sudo apt-get install -y ninja-build ${{ matrix.cc }}
+      - name: Configure
+        run: ./configure ${{ matrix.mode }}
+      - name: Build
+        run: ninja
+      - name: Test
+        run: ninja test
+
+  # The header alone, the generated headers and the examples, with each
+  # compiler, as C23 and as C17: GCC 14, GCC 13 (the runner's gcc, which
+  # compiles as C23 only), clang, and on x86_64 the aarch64 cross compiler.
+  headers:
+    name: Headers (${{ matrix.runner == 'ubuntu-24.04-arm' && 'aarch64' || 'x86_64' }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            packages: gcc-14 clang gcc-aarch64-linux-gnu
+            compilers: gcc-14 gcc clang aarch64-linux-gnu-gcc
+          - runner: ubuntu-24.04-arm
+            packages: gcc-14 clang
+            compilers: gcc-14 gcc clang
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: Install the compilers
+        run: |
+          echo 'Acquire::Retries "3"; Acquire::http::Timeout "30"; Acquire::https::Timeout "30";' |
+            sudo tee /etc/apt/apt.conf.d/80-lightsift-ci > /dev/null
+          sudo apt-get update
+          sudo apt-get install -y ${{ matrix.packages }}
+      - name: Check
+        run: sh ci/headers.sh ${{ matrix.compilers }}

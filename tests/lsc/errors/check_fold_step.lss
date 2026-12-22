@@ -1,0 +1,2 @@
+# expect: 2:48: fold's step is a u64, not a bool
+rule r = { s: bytes[2]; let x = fold(s, 0, acc == 1); };

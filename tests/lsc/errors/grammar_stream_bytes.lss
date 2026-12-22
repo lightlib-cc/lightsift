@@ -1,0 +1,4 @@
+# expect: 3:25: bytes, which reads to the end of its region, is in unit u's own region, and protocol p parses it from the stream, where that region's end isn't known
+# bytes in a unit read from the stream.
+unit u limit 9 = { "a"; bytes; };
+protocol p { let x = u; }

@@ -1,0 +1,18 @@
+value #1 tree {
+  v: 118
+  low: {
+    v: 118
+    low: none
+    high: {
+      v: 118
+      low: none
+      high: none
+    }
+  }
+  high: {
+    v: 118
+    low: none
+    high: none
+  }
+}
+done

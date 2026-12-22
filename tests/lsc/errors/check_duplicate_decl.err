@@ -1,0 +1,6 @@
+tests/lsc/errors/check_duplicate_decl.lss:3:1: error: a second declaration named r
+  const r = 1;
+  ^
+tests/lsc/errors/check_duplicate_decl.lss:2:1: note: the first is here
+  rule r = u8;
+  ^

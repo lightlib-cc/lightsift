@@ -1,0 +1,3 @@
+# Imports a file with an error in it: the error is reported there.
+
+import "broken.lss";

@@ -1,0 +1,2 @@
+# expect: 2:8: expected the path to import, as a string
+import utf8;

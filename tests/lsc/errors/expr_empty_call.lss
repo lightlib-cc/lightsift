@@ -1,0 +1,2 @@
+# expect: 2:13: an empty list in parentheses: leave the parentheses out
+const A = f();

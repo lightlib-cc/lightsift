@@ -1,0 +1,4 @@
+# expect: 4:14: a loop that can go round without consuming a byte: every pass must parse a unit that consumes at least one, and data, skip until and run can consume none
+# A protocol loop that consumes nothing.
+unit u limit 9 = "a";
+protocol p { loop { data until("x"); } }

@@ -1,0 +1,82 @@
+# JSON (RFC 8259), strict, as lightbox reads OCI manifests and image configs.
+#
+# Each STRICT choice below is a place where JSON parsers are known to differ,
+# so that a document one reader takes one way another reads another way:
+#   - Strings are valid UTF-8, and a \u escape never leaves a lone surrogate.
+#     The UTF-8 rules are a grammar like any other: lib/utf8.lss.
+#   - An object has no key twice (RFC 8259 §4 only says SHOULD).
+#   - Keys hold no escapes, so two keys are the same key exactly when their
+#     bytes are equal, and `unique` compares bytes. OCI's keys are plain ASCII.
+#   - Numbers follow §6 exactly: no leading zeros, no "+", no ".5" or "5.".
+#   - Nesting deeper than MAX_DEPTH is refused (DEPTH), so no document can
+#     exhaust a stack.
+# String values keep their escapes. A program that needs a string's text
+# decodes it, with a decoder that only ever sees spans this grammar accepted.
+
+import "lib/utf8.lss";
+
+const MAX_DEPTH   = 64;
+const MAX_MEMBERS = 10000;
+const MAX_ITEMS   = 100000;
+
+class ws_char = [ \t\n\r];
+class plain   = [\x20-\x21\x23-\x5b\x5d-\x7f];   # ASCII but controls, '"' and '\'
+
+rule ws = ws_char*;
+
+unit document limit 2^22 depth MAX_DEPTH = {
+  ws;
+  value: value;
+  ws;
+};
+
+rule value = choice {
+  object:      object;
+  array:       array;
+  string:      string;
+  number:      number;
+  true_value:  "true";      # tags become C names, and true and false are C keywords
+  false_value: "false";
+  null_value:  "null";
+};
+
+rule object = {
+  "{"; ws;
+  members: sep(member, "," ws){0,MAX_MEMBERS};
+  "}";
+  check unique_keys: unique(members, key);
+};
+
+rule member = {
+  key: key;
+  ws; ":"; ws;
+  value: value;
+  ws;                        # whitespace after the value, so ',' or '}' decides what comes next
+};
+
+rule array = {
+  "["; ws;
+  items: sep(value ws, "," ws){0,MAX_ITEMS};
+  "]";
+};
+
+rule key    = "\"" span((plain | utf8)*) "\"";   # STRICT: no escapes in keys
+rule string = "\"" span(char*) "\"";
+
+rule char = plain | "\\" escape | utf8;
+
+rule escape = [\"\\/bfnrt] | "u" unicode_escape;
+
+# \uXXXX, refusing lone surrogates. Factored by hand so each choice is made by
+# one byte: after "D", 0-7 is an ordinary code point, 8-B a high surrogate
+# that must be followed by a low one, and C-F a lone low surrogate, which no
+# alternative accepts.
+rule unicode_escape = [0-9A-Ca-cEFef] hexdig{3}
+                    | [Dd] after_d;
+rule after_d        = [0-7] hexdig{2}
+                    | [89ABab] hexdig{2} "\\u" [Dd] [C-Fc-f] hexdig{2};
+
+rule number = "-"? int frac? exp?;               # text: the span of the whole number
+rule int    = "0" | [1-9] digit*;
+rule frac   = "." digit+;
+rule exp    = [eE] [+\-]? digit+;

@@ -1,0 +1,2 @@
+# expect: 2:1: e is defined in terms of itself
+enum e : u8 { a = e.b; b = 1; }

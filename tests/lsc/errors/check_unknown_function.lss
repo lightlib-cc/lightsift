@@ -1,0 +1,2 @@
+# expect: 2:33: unknown function size: the built-ins are length, count, any, all, find, first, last, unique, iunique, ltrim, rtrim, fold, crc, has, min, max, signed and unsigned
+rule r = { a: bytes[4]; let n = size(a); };

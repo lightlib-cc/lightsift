@@ -1,0 +1,11 @@
+value #1 document {
+  value: object {
+    members: [
+      {
+        key: "cl\xc3\xa9"@2
+        value: number "1"@9
+      }
+    ]
+  }
+}
+done

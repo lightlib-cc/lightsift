@@ -1,0 +1,2 @@
+# expect: 2:21: expected '..' between the length's bounds
+rule r = sized<u8, 1> bytes;

@@ -1,0 +1,3 @@
+tests/lsc/errors/render_no_newline.lss:2:13: error: a letter right after an integer
+  const A = 12k;
+              ^

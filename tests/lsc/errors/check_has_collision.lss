@@ -1,0 +1,2 @@
+# expect: 2:23: has_size is the C name of whether size is present: choose another
+rule r = { size: u8?; has_size: u8; };

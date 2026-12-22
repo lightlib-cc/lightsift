@@ -1,0 +1,2 @@
+# expect: 2:23: a bound over what the length's type holds
+rule r = sized<u8, 0..256> bytes;

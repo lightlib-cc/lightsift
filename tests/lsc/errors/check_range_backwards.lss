@@ -1,0 +1,2 @@
+# expect: 2:16: a range whose maximum is below its minimum
+rule r = [a]{3,1};

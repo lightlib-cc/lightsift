@@ -1,0 +1,13 @@
+value #1 file_header {
+  magic: 1295823521
+  byte_order: 2
+  nanoseconds: true
+  version_major: 2
+  version_minor: 4
+  thiszone: 0
+  sigfigs: 0
+  snaplen: 65535
+  network: 1
+  link_type: 1
+}
+error CHECK @40 unit record_header check fraction

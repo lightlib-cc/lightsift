@@ -1,0 +1,2 @@
+# expect: 2:21: a condition is a bool, not a span
+protocol p { while ("x") { end; } }

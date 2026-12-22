@@ -1,0 +1,2 @@
+# expect: 2:20: align to a multiple of 0
+protocol p { align(0, any); }

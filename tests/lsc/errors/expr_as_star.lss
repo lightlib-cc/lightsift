@@ -1,0 +1,2 @@
+# expect: 2:21: after as, a term with * or + goes in parentheses: s as (u16be*)
+const A = s as u16be*;

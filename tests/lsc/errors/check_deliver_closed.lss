@@ -1,0 +1,3 @@
+# expect: 3:41: deliver takes a unit bound by let in a block that's still open, and x isn't
+unit u limit 1 = { a: u8; };
+protocol p { loop { let x = u; break; } deliver x; }

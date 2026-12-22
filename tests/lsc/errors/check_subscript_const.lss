@@ -1,0 +1,2 @@
+# expect: 2:15: an index past the end of a constant span
+const X = "ab"[2];

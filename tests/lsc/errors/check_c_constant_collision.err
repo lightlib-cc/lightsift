@@ -1,0 +1,6 @@
+tests/lsc/errors/check_c_constant_collision.lss:3:1: error: two C constants would be named CHECK_C_CONSTANT_COLLISION_HEAD_MEMORY: rename what one of them is named after
+  unit head limit 9 = { b: u8; };
+  ^~~~
+tests/lsc/errors/check_c_constant_collision.lss:2:1: note: the other is here
+  unit Head limit 9 = { a: u8; };
+  ^~~~

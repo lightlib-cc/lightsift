@@ -1,0 +1,2 @@
+# expect: 2:25: deliver takes a unit bound by let in a block that's still open, and n isn't
+protocol p { var n = 1; deliver n; }

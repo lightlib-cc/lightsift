@@ -1,0 +1,2 @@
+# expect: 2:40: a crc's width is 1 to 64 bits
+rule r = { s: bytes[2]; let c = crc(s, 65, 1, 0, true, true, 0); };

@@ -1,0 +1,6 @@
+tests/lsc/errors/grammar_optional_end.lss:3:25: error: an optional term and what follows it can both start with the end of the region: the term through bytes, and the end of the region it's in
+  rule r = sized<u8> bytes?;
+                          ^
+tests/lsc/errors/grammar_optional_end.lss:3:10: note: the region is here
+  rule r = sized<u8> bytes?;
+           ^

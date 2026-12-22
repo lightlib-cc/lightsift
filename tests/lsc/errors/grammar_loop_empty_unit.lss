@@ -1,0 +1,4 @@
+# expect: 4:22: a loop that can go round without consuming a byte: every pass must parse a unit that consumes at least one, and data, skip until and run can consume none
+# A unit that can be empty isn't progress, in a region that can be empty too.
+unit w limit 9 = "a"?;
+protocol p(k: u64) { loop { let x = in[k] w; } }

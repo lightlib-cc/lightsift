@@ -1,0 +1,22 @@
+value #1 block header {
+  name: "a.txt"@0
+  mode: 420
+  uid: 0
+  gid: 0
+  size: 6
+  mtime: 1767259648
+  chksum_raw: "007312\x00 "@148
+  typeflag: 48
+  linkname: ""@157
+  uname: "u"@265
+  gname: "g"@297
+  devmajor: none
+  devminor: none
+  prefix: ""@345
+  chksum: 3786
+  byte_sum: 3863
+}
+data @512+6
+signal end_of_entry
+release #1 block
+error MISMATCH @2048 unit zero_block

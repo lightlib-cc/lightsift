@@ -1,0 +1,2 @@
+# expect: 2:13: dec, hex and oct take a count of digits, as in dec{1,20}
+rule r = dec;

@@ -1,0 +1,2 @@
+# expect: 2:27: a second tag named a
+rule r = choice { a: "x"; a: "y"; };

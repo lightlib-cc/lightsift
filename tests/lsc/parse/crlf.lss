@@ -1,0 +1,5 @@
+# A source with CRLF line endings, as a Windows checkout may have them.
+
+const A = 1;   # a comment
+rule r = "\r\n" u8;
+# the last line

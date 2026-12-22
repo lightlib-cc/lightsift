@@ -1,0 +1,28 @@
+# Declarations of every kind. Contextual words such as data, limit and depth
+# are names everywhere but where they start a declaration or a clause.
+
+import "../../../formats/lib/utf8.lss";
+import "x/../../../../formats/lib/utf8.lss";     # the same file, read once
+
+const A = 1;
+const MAX_HEAD = 2^14;
+const limit = 3;
+const depth = limit + 1;
+
+enum small : u8 { a = 1; b = 2; }
+enum wide  : u64 { big = 0xffffffffffffffff; }
+enum mid   : u16 { x = A; }
+enum quad  : u32 { y = 'y'; }
+
+class c = [x];
+
+rule r = u8;
+rule params(a: u64, b: i64, c: bool, d: span) = bytes[a];
+rule data = u8;
+
+unit u limit 16 = r;
+unit deep limit MAX_HEAD depth 8 = r;
+unit with(n: u64) limit n * 2 + 1 depth A = bytes[n];
+
+protocol p { }
+protocol q(x: span) depth 2 { }

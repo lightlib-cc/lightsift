@@ -1,0 +1,11 @@
+value #1 chain {
+  n: 110
+  next: {
+    n: 110
+    next: {
+      n: 110
+      next: none
+    }
+  }
+}
+done

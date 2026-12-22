@@ -1,0 +1,4 @@
+# expect: 3:18: two alternatives can start with 'b': this one with "b"; the other through r > "b"
+# Left recursion starts both alternatives with what the second starts with.
+rule r = r "a" | "b";
+unit u limit 9 depth 4 = r;

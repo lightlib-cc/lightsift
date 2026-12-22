@@ -1,0 +1,2 @@
+# expect: 2:11: a char literal holds one byte: 'x'
+const A = 'ab';

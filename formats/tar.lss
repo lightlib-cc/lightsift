@@ -1,0 +1,110 @@
+# tar as the layers of container images use it: POSIX ustar headers and pax
+# extended headers (POSIX.1-2017, the pax utility's "ustar" and "pax"
+# formats).
+#
+# STRICT: ustar and pax only. No GNU long names ('L', 'K'), no GNU or
+# base-256 numbers, no old GNU magic ("ustar  \0"), no global pax headers
+# ('g'), no sparse files. Go's archive/tar, which builds most image layers,
+# writes pax for anything ustar can't hold, so real layers pass.
+#
+# Framing is the point of this file. An entry's data is as long as the pax
+# "size" record says when there is one, and as the ustar header says
+# otherwise. A reader that advanced by the ustar size when pax gave another
+# would read file data as headers, and an archive could then hide entries
+# from one reader that another extracts: TARmageddon (CVE-2025-62518) was
+# that. Here the protocol works out the one size and passes exactly that
+# many bytes on.
+#
+# What a program does with the names (lightbox refuses ".." and absolute
+# paths, for one) is its policy, not the format's, and stays in the program.
+
+const BLOCK       = 512;
+const MAX_RECORDS = 512;     # a pax extended header's records
+
+# A field of n bytes holding octal digits, padded with NULs or spaces.
+rule octal(n: u64)     = in[n] (oct{1,n} [\0 ]*);
+rule octal_opt(n: u64) = in[n] ((oct{1,n})? [\0 ]*);   # devmajor and devminor may be empty
+
+# A field of n bytes holding a name, padded with NULs. STRICT: the padding is
+# all NULs, nothing after the first.
+rule text(n: u64)      = in[n] (span([\x01-\xff]{0,n}) [\0]*);
+rule text1(n: u64)     = in[n] (span([\x01-\xff]{1,n}) [\0]*);   # never empty
+
+rule header = {
+  name:        text1(100);   # a header never starts with NUL, which tells it from a zero block
+  mode:        octal(8);
+  uid:         octal(8);
+  gid:         octal(8);
+  size:        octal(12);
+  mtime:       octal(12);
+  chksum_raw:  bytes[8];
+  typeflag:    u8;
+  linkname:    text(100);
+  "ustar\0";
+  "00";
+  uname:       text(32);
+  gname:       text(32);
+  devmajor:    octal_opt(8);
+  devminor:    octal_opt(8);
+  prefix:      text(155);
+  bytes[12];                 # unused
+
+  let chksum = chksum_raw as (oct{1,7} [\0 ]*);
+  let byte_sum = fold(matched, 0, acc + it);
+  check checksum: byte_sum - fold(chksum_raw, 0, acc + it) + 8 * ' ' == chksum;   # the field counts as 8 spaces
+  check known_type: typeflag in [0-7\x00x];
+  check no_data_but_files: size == 0 or typeflag in [0\x007x];             # links, devices, dirs, FIFOs
+};
+
+unit block limit BLOCK = choice {
+  end_marker: skip([\0]{512});
+  header:     header;
+};
+
+unit zero_block limit BLOCK = skip([\0]{512});
+
+# The records of a pax extended header ('x'): "<len> <keyword>=<value>\n",
+# where <len> counts the whole record, its own digits too.
+unit pax_records limit 65536 = {
+  records: pax_record{0,MAX_RECORDS};              # STRICT: more is refused
+  check one_each: unique(records, keyword);        # STRICT: readers differ on which of two wins
+  let has_size = any(records where keyword == "size");
+  let size = if has_size then find(records where keyword == "size").value as dec{1,20} else 0;   # not a number: refused
+};
+
+rule pax_record = {
+  reclen:  dec{1,10};
+  " ";
+  keyword: [\x21-\x3c\x3e-\x7e]{1,256};           # printable, no '='
+  "=";
+  value:   bytes[reclen - length(matched) - 1];   # a reclen too small for its own record is ARITH, not a wrap
+  "\n";
+};
+
+protocol layer {
+  loop {
+    let b = block;
+    if (b is end_marker) {
+      skip zero_block;                       # the second of the two
+      while (more) { skip zero_block; }      # blocking padding after the end
+      break;                                 # the protocol's end: the input must end too
+    }
+    if (b.header.typeflag == 'x') {
+      let ext = in[b.header.size] pax_records;
+      align(BLOCK, "\0");
+      let entry = block;
+      check entry_after_ext: entry is header and entry.header.typeflag != 'x';
+      check ext_size_only_for_files: not ext.has_size or entry.header.typeflag in [0\x007];
+      check sizes_agree: not ext.has_size or entry.header.size == 0
+                         or entry.header.size == ext.size;     # STRICT: 0, or the same
+      deliver ext;
+      deliver entry;
+      data(if ext.has_size then ext.size else entry.header.size);
+    } else {
+      deliver b;
+      data(b.header.size);
+    }
+    align(BLOCK, "\0");                      # STRICT: the padding of the last block is zeros
+    signal end_of_entry;
+  }
+}

@@ -1,0 +1,2 @@
+# expect: 2:36: each side of and and or is a bool, not a u64
+rule r = { a: u8; check a == 1 and 1; };

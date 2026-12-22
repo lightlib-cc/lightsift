@@ -1,0 +1,4 @@
+# Imports cycle_b.lss, which imports this file: each is read once.
+
+import "cycle_b.lss";
+rule a = u8;

@@ -1,0 +1,2 @@
+# expect: 2:10: a control byte
+const A = 1;

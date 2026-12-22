@@ -1,0 +1,23 @@
+# Rules: a copy for each set of constant arguments and each way the value
+# is taken; arguments known only at run time are parameters.
+rule field(n: u64) = bytes[n];
+rule digits(n: u64) = dec{1,n};
+rule tagged = { t: u8; v: u8; };
+rule maybe = ("M" u8)?;
+rule text = [a-z]+;
+unit rules(len: u64) limit 256 depth 8 = {
+  a: digits(3);
+  ";";
+  b: digits(5);
+  ";";
+  c: digits(3);
+  ";";
+  d: field(len);
+  e: tagged;
+  f: ("T" tagged)*;
+  g: maybe;
+  h: text;
+  ";";
+  skip(tagged);
+  ";";
+};

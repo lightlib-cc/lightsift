@@ -1,0 +1,6 @@
+tests/lsc/errors/grammar_alt_prefix_follow.lss:3:28: error: after "ab", two alternatives can go on with 'c': this one with "abc"; the other with nothing after "ab", and what follows through "cd"
+  unit u limit 9 = { ("ab" | "abc") "cd"; };
+                             ^
+tests/lsc/errors/grammar_alt_prefix_follow.lss:3:35: note: what follows can start with it here
+  unit u limit 9 = { ("ab" | "abc") "cd"; };
+                                    ^

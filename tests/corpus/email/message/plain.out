@@ -1,0 +1,32 @@
+value #1 message_header {
+  section: {
+    fields: [
+      {
+        name: "Date"@0
+        raw: " Fri, 4 Dec 2026 10:00:00 +0000\r\n"@5
+        value: "Fri, 4 Dec 2026 10:00:00 +0000"@6
+      }
+      {
+        name: "From"@38
+        raw: " a@example.org\r\n"@43
+        value: "a@example.org"@44
+      }
+    ]
+    ct: {
+      type: "text"
+      subtype: "plain"
+      params: [
+        {
+          attribute: "charset"
+          value: "us-ascii"
+        }
+      ]
+      multipart: false
+      boundary: ""
+    }
+  }
+}
+data @61+4
+signal end_of_message
+release #1 message_header
+done

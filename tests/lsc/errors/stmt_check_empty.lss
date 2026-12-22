@@ -1,0 +1,4 @@
+# expect: 3:8: expected an expression
+protocol p {
+  check;
+}

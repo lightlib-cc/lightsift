@@ -1,0 +1,2 @@
+# expect: 2:28: a range's bound must be constant: literals, consts, enum members and parameters
+rule r = { n: u8; s: [a]{1,n}; };

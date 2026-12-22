@@ -1,0 +1,3 @@
+# expect: 3:22: a loop that can go round without consuming a byte: every pass must parse a unit that consumes at least one, and data, skip until and run can consume none
+# A while loop that consumes nothing.
+protocol p(k: u64) { while (k > 0) { data until("x"); } }

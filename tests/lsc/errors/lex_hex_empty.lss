@@ -1,0 +1,2 @@
+# expect: 2:11: 0x with no hex digits after it
+const A = 0x;

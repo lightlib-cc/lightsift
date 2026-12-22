@@ -1,0 +1,3 @@
+# expect: 3:14: u isn't a protocol: run runs a protocol
+unit u limit 1 = "x";
+protocol p { run u; }

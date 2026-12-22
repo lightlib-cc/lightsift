@@ -1,0 +1,2 @@
+# expect: 2:12: a Unicode bidirectional control, which can make a line read in another order: write it as \xHH
+rule r = "a‫b";

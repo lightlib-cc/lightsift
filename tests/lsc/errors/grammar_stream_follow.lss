@@ -1,0 +1,4 @@
+# expect: 3:30: a repetition's element and what follows it can both start with 'a': the element through [a-z], and what protocol p parses after unit u, which can start with any byte: a unit read from the stream must end without looking past its last byte
+# A unit read from the stream that would look past its last byte.
+unit u limit 9 = { "a"; [a-z]*; };
+protocol p { let x = u; }

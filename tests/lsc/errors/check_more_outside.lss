@@ -1,0 +1,2 @@
+# expect: 2:25: more is whether more input follows: it's only in a protocol
+rule r = { a: u8; check more; };

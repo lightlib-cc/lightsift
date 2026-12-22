@@ -1,0 +1,481 @@
+func 0 unit message_header
+  PLACE record message_header
+  INTO message_header.section
+  CALL 6 (rule section)
+  OUT
+  GET up 0 message_header.section
+  FIELD section.fields
+  QUERY count
+    IT
+    FIELD field.name
+    EQ_LIT i"date"
+  CONST u64 1
+  EQ u64
+  CHECK one_date
+  GET up 0 message_header.section
+  FIELD section.fields
+  QUERY count
+    IT
+    FIELD field.name
+    EQ_LIT i"from"
+  CONST u64 1
+  EQ u64
+  CHECK one_from
+  GET up 0 message_header.section
+  FIELD section.fields
+  QUERY count
+    IT
+    FIELD field.name
+    EQ_LIT i"sender"
+  CONST u64 1
+  LE u64
+  CHECK one_sender
+  GET up 0 message_header.section
+  FIELD section.fields
+  QUERY count
+    IT
+    FIELD field.name
+    EQ_LIT i"reply-to"
+  CONST u64 1
+  LE u64
+  CHECK one_reply_to
+  GET up 0 message_header.section
+  FIELD section.fields
+  QUERY count
+    IT
+    FIELD field.name
+    EQ_LIT i"to"
+  CONST u64 1
+  LE u64
+  CHECK one_to
+  GET up 0 message_header.section
+  FIELD section.fields
+  QUERY count
+    IT
+    FIELD field.name
+    EQ_LIT i"cc"
+  CONST u64 1
+  LE u64
+  CHECK one_cc
+  GET up 0 message_header.section
+  FIELD section.fields
+  QUERY count
+    IT
+    FIELD field.name
+    EQ_LIT i"bcc"
+  CONST u64 1
+  LE u64
+  CHECK one_bcc
+  GET up 0 message_header.section
+  FIELD section.fields
+  QUERY count
+    IT
+    FIELD field.name
+    EQ_LIT i"message-id"
+  CONST u64 1
+  LE u64
+  CHECK one_message_id
+  GET up 0 message_header.section
+  FIELD section.fields
+  QUERY count
+    IT
+    FIELD field.name
+    EQ_LIT i"in-reply-to"
+  CONST u64 1
+  LE u64
+  CHECK one_in_reply_to
+  GET up 0 message_header.section
+  FIELD section.fields
+  QUERY count
+    IT
+    FIELD field.name
+    EQ_LIT i"references"
+  CONST u64 1
+  LE u64
+  CHECK one_references
+  GET up 0 message_header.section
+  FIELD section.fields
+  QUERY count
+    IT
+    FIELD field.name
+    EQ_LIT i"subject"
+  CONST u64 1
+  LE u64
+  CHECK one_subject
+  GET up 0 message_header.section
+  FIELD section.fields
+  QUERY count
+    IT
+    FIELD field.name
+    EQ_LIT i"mime-version"
+  CONST u64 1
+  LE u64
+  CHECK one_mime
+  GET up 0 message_header.section
+  FIELD section.ct
+  FIELD content_type.multipart
+  NOT
+  IF
+    then:
+      CONST bool 1
+    else:
+      GET up 0 message_header.section
+      FIELD section.fields
+      QUERY any
+        IT
+        FIELD field.name
+        EQ_LIT i"mime-version"
+  CHECK mime_for_multipart
+  OUT
+  RET
+
+func 1 unit part_header
+  PLACE record section
+  CALL 6 (rule section)
+  OUT
+  RET
+
+func 2 unit open_delimiter (1 args)
+  LIT "--"
+  PARAM 0
+  LENGTH
+  SKIP
+  SCAN [\t ] more [\t ] {0,-}
+  LIT "\r\n"
+  RET
+
+func 3 unit delimiter (1 args)
+  PLACE record delimiter
+  LIT "\r\n--"
+  PARAM 0
+  LENGTH
+  SKIP
+  INTO delimiter.kind
+  ALT depth 0
+    [\t\r ]:
+      TAG delimiter_kind.tag 1
+      SCAN [\t ] more [\t ] {0,-}
+      LIT "\r\n"
+    [-]:
+      TAG delimiter_kind.tag 0
+      LIT "--"
+  OUT
+  GET up 0 delimiter.kind
+  IS 0
+  SET delimiter.close
+  OUT
+  RET
+
+func 4 protocol message
+  SCOPE 1
+    UNIT message_header -> u0
+    DELIVER u0
+    UREF u0
+    FIELD message_header.section
+    FIELD section.ct
+    FIELD content_type.multipart
+    IF
+      then:
+        UREF u0
+        FIELD message_header.section
+        FIELD section.ct
+        FIELD content_type.boundary
+        RUN multipart
+      else:
+        DATA_TO_END
+    SIGNAL 0
+  RET
+
+func 5 protocol multipart (1 args)
+  LIT_SPAN "--"
+  PARAM 0
+  DELIM 2
+  SKIP_UNTIL
+  PARAM 0
+  DISCARD open_delimiter
+  LOOP
+    SCOPE 2
+      UNIT part_header -> u0
+      DELIVER u0
+      UREF u0
+      FIELD section.ct
+      FIELD content_type.multipart
+      IF
+        then:
+          UREF u0
+          FIELD section.ct
+          FIELD content_type.boundary
+          RUN_UNTIL multipart
+            LIT_SPAN "\r\n--"
+            PARAM 0
+            DELIM 2
+        else:
+          LIT_SPAN "\r\n--"
+          PARAM 0
+          DELIM 2
+          DATA_UNTIL
+      SIGNAL 1
+      PARAM 0
+      UNIT delimiter -> u1
+      UREF u1
+      FIELD delimiter.close
+      IF
+        then:
+          BREAK 3
+        else:
+  SKIP_TO_END
+  RET
+
+func 6 rule section -> current record section
+  LIST list t1
+  REP [!-9;-~] more [!-9;-~] {0,512}
+    ELEM
+    INTO t1.0
+    CALL 7 (rule field)
+    OUT
+    ELEM_END
+  LIST_END
+  SET section.fields
+  LIT "\r\n"
+  GET up 0 section.fields
+  QUERY count
+    IT
+    FIELD field.name
+    EQ_LIT i"content-type"
+  CONST u64 1
+  LE u64
+  CHECK one_content_type
+  GET up 0 section.fields
+  QUERY count
+    IT
+    FIELD field.name
+    EQ_LIT i"content-transfer-encoding"
+  CONST u64 1
+  LE u64
+  CHECK one_encoding
+  GET up 0 section.fields
+  QUERY any
+    IT
+    FIELD field.name
+    EQ_LIT i"content-type"
+  IF
+    then:
+      GET up 0 section.fields
+      QUERY find
+        IT
+        FIELD field.name
+        EQ_LIT i"content-type"
+      FIELD field.value
+    else:
+      LIT_SPAN "text/plain; charset=us-ascii"
+  AS 8 (as #8)
+  SET section.ct
+  GET up 0 section.ct
+  FIELD content_type.multipart
+  NOT
+  IF
+    then:
+      CONST bool 1
+    else:
+      GET up 0 section.fields
+      QUERY any
+        IT
+        FIELD field.name
+        EQ_LIT i"content-transfer-encoding"
+        IF
+          then:
+            IT
+            FIELD field.value
+            EQ_LIT i"7bit"
+            IF
+              then:
+                CONST bool 1
+              else:
+                IT
+                FIELD field.value
+                EQ_LIT i"8bit"
+            IF
+              then:
+                CONST bool 1
+              else:
+                IT
+                FIELD field.value
+                EQ_LIT i"binary"
+            NOT
+          else:
+            CONST bool 0
+      NOT
+  CHECK multipart_not_encoded
+  RET
+
+func 7 rule field -> current record field
+  SCAN_SET [!-9;-~] more [!-9;-~] {1,256} field.name
+  LIT ":"
+  MARK
+  CALL 10 (rule line)
+  REP [\t ] more [\t ] {0,-}
+    CALL 11 (rule fold)
+  SPAN
+  SET field.raw
+  GET up 0 field.raw
+  RTRIM [\t\n\r ]
+  LTRIM [\t ]
+  SET field.value
+  RET
+
+func 8 as #8 -> current record content_type
+  CALL 9 (rule content_type)
+  RET
+
+func 9 rule content_type -> current record content_type
+  CALL 12 (rule cfws)
+  SCAN_SET [!#-'*+-.0-9A-Z^-~] more [!#-'*+-.0-9A-Z^-~] {1,127} content_type.type
+  LIT "/"
+  SCAN_SET [!#-'*+-.0-9A-Z^-~] more [!#-'*+-.0-9A-Z^-~] {1,127} content_type.subtype
+  CALL 12 (rule cfws)
+  LIST list t3
+  REP [;] more [;] {0,64}
+    ELEM
+    INTO t3.0
+    CALL 13 (rule param)
+    OUT
+    ELEM_END
+  LIST_END
+  SET content_type.params
+  GET up 0 content_type.params
+  UNIQUE param.attribute icase
+  CHECK one_each
+  GET up 0 content_type.type
+  EQ_LIT i"multipart"
+  SET content_type.multipart
+  GET up 0 content_type.multipart
+  NOT
+  IF
+    then:
+      CONST bool 1
+    else:
+      GET up 0 content_type.params
+      QUERY any
+        IT
+        FIELD param.attribute
+        EQ_LIT i"boundary"
+  CHECK has_boundary
+  GET up 0 content_type.multipart
+  IF
+    then:
+      GET up 0 content_type.params
+      QUERY find
+        IT
+        FIELD param.attribute
+        EQ_LIT i"boundary"
+      FIELD param.value
+      AS 14 (as #14)
+    else:
+      LIT_SPAN ""
+  SET content_type.boundary
+  GET up 0 content_type.multipart
+  NOT
+  IF
+    then:
+      CONST bool 1
+    else:
+      GET up 0 content_type.boundary
+      GET up 0 content_type.boundary
+      LENGTH
+      CONST u64 1
+      SUB u64
+      BYTE_AT
+      CONST u64 32
+      NE u64
+  CHECK boundary_end
+  RET
+
+func 10 rule line
+  REP [\t -~\xc2-\xf4] more [\t -~\xc2-\xf4] {0,998}
+    CALL 15 (rule text_char)
+  LIT "\r\n"
+  RET
+
+func 11 rule fold
+  SCAN [\t ] more [] {1,1}
+  REP [\t -~\xc2-\xf4] more [\t -~\xc2-\xf4] {0,997}
+    CALL 15 (rule text_char)
+  LIT "\r\n"
+  RET
+
+func 12 rule cfws
+  REP [\t\r ] more [\t\r ] {0,-}
+    ALT depth 0
+      [\t ]:
+        SCAN [\t ] more [] {1,1}
+      [\r]:
+        LIT "\r\n"
+        SCAN [\t ] more [] {1,1}
+  RET
+
+func 13 rule param -> current record param
+  LIT ";"
+  CALL 12 (rule cfws)
+  SCAN_SET [!#-'*+-.0-9A-Z^-~] more [!#-'*+-.0-9A-Z^-~] {1,127} param.attribute
+  LIT "="
+  CALL 16 (rule param_value)
+  SET param.value
+  CALL 12 (rule cfws)
+  RET
+
+func 14 as #14 -> push
+  MARK
+  SCAN [ '-)+-:=?A-Z_a-z] more [ '-)+-:=?A-Z_a-z] {1,70}
+  SPAN
+  RET
+
+func 15 rule text_char
+  ALT depth 0
+    [\t -~]:
+      SCAN [\t -~] more [] {1,1}
+    [\xc2-\xf4]:
+      CALL 17 (rule utf8)
+  RET
+
+func 16 rule param_value -> push
+  ALT depth 0
+    [!#-'*+-.0-9A-Z^-~]:
+      MARK
+      SCAN [!#-'*+-.0-9A-Z^-~] more [!#-'*+-.0-9A-Z^-~] {1,998}
+      SPAN
+    ["]:
+      LIT "\""
+      MARK
+      SCAN [\t !#-[\]-~] more [\t !#-[\]-~] {0,998}
+      SPAN
+      LIT "\""
+  RET
+
+func 17 rule utf8
+  ALT depth 0
+    [\xc2-\xdf]:
+      SCAN [\xc2-\xdf] more [] {1,1}
+      SCAN [\x80-\xbf] more [] {1,1}
+    [\xe0]:
+      LIT "\xe0"
+      SCAN [\xa0-\xbf] more [] {1,1}
+      SCAN [\x80-\xbf] more [] {1,1}
+    [\xe1-\xec\xee\xef]:
+      SCAN [\xe1-\xec\xee\xef] more [] {1,1}
+      SCAN [\x80-\xbf] more [\x80-\xbf] {2,2}
+    [\xed]:
+      LIT "\xed"
+      SCAN [\x80-\x9f] more [] {1,1}
+      SCAN [\x80-\xbf] more [] {1,1}
+    [\xf0]:
+      LIT "\xf0"
+      SCAN [\x90-\xbf] more [] {1,1}
+      SCAN [\x80-\xbf] more [\x80-\xbf] {2,2}
+    [\xf1-\xf3]:
+      SCAN [\xf1-\xf3] more [] {1,1}
+      SCAN [\x80-\xbf] more [\x80-\xbf] {3,3}
+    [\xf4]:
+      LIT "\xf4"
+      SCAN [\x80-\x8f] more [] {1,1}
+      SCAN [\x80-\xbf] more [\x80-\xbf] {2,2}
+  RET

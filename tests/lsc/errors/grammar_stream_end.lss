@@ -1,0 +1,5 @@
+# expect: 3:14: end, which matches only at the end of its region, is in unit u's own region, and protocol p parses it from the stream, where that region's end isn't known
+# end, through a rule, in a unit read from the stream.
+rule r = "a" end;
+unit u limit 9 = r;
+protocol p { skip u; }

@@ -1,0 +1,192 @@
+# constructs.lss — the constructs of LSS that the seven formats don't use, a
+# unit or protocol for each, so that the cases in tests/corpus/constructs/
+# pin down how the reference interpreter reads them. It's a test, not a
+# format: its units mean nothing beyond their constructs.
+
+# pad, counted from the start of the region it's in.
+unit padded limit 64 = {
+  a: u8;
+  pad(4, "\0");
+  b: u8;
+  pad(2, any);
+  inner: in[6] { x: u8; pad(4, "\0"); y: u8; pad(2, any); };   # from 6, not from 0
+};
+
+# end, as a term: the region must end there.
+unit ended limit 16 = {
+  n: u8;
+  digits: in[n] (dec{1,3} end);
+};
+
+# if, as a term: an optional decided by a value.
+unit flagged limit 16 = {
+  flags: u8;
+  check known_flags: flags < 4;
+  wide: if (flags & 1 == 1) { v: u16be; };
+  narrow: if (flags & 1 == 0) u8;
+  extra: if (flags & 2 == 2) bytes[2];
+  let w = if has(wide) then wide.v else 0;
+};
+
+# A field of an optional record that isn't there.
+unit absent limit 4 = {
+  flags: u8;
+  wide: if (flags == 1) { v: u16be; };
+  let v = wide.v;
+};
+
+# Delimiters inside a unit, found before the term inside reads.
+unit pair limit 64 = {
+  key: bytes until("=");
+  "=";
+  value: in until(";") dec{1,5};
+  ";";
+};
+
+# A delimiter that must lie inside the region around it.
+unit framed limit 64 = {
+  n: u8;
+  body: in[n] { k: bytes until(","); ","; rest: bytes; };
+};
+
+# Arithmetic, conversions and the built-ins no format uses.
+unit numbers limit 32 = {
+  a: u32be;
+  b: u16be;
+  c: u24le;
+  let quotient = a / b;
+  let remainder = a % b;
+  let up = b << 4;
+  let down = a >> 3;
+  let wide = a << 40;
+  let low = min(a, b);
+  let high = max(a, b);
+  let s = signed(a) - 100000;
+  let back = unsigned(s);
+  let negated = -s;
+  let digit = c in [0-9];
+};
+
+# CRCs of three widths, reflected and not, over "123456789".
+unit crcs limit 64 = {
+  data: bytes[9];
+  crc32: u32le;
+  crc16: u16be;
+  crc64: u64le;
+  check crc32_ok: crc(data, 32, 0x04c11db7, 0xffffffff, true, true, 0xffffffff) == crc32;
+  check crc16_ok: crc(data, 16, 0x1021, 0, false, false, 0) == crc16;
+  check crc64_ok: crc(data, 64, 0x42f0e1eba9ea3693, 0xffffffffffffffff, true, true,
+                      0xffffffffffffffff) == crc64;
+};
+
+# Lists, and what can be asked of them.
+unit listed limit 64 = {
+  n: u8;
+  items: u8{n};
+  check distinct: unique(items, it);
+  let head = first(items);
+  let tail = last(items);
+  let second = items[1];
+  let all_small = all(items where it < 100);
+  let any_zero = any(items where it == 0);
+  let evens = count(items where it % 2 == 0);
+  let big = find(items where it > 10);
+};
+
+# A sep with a range, and a presence.
+unit csv limit 64 = {
+  negative: "-"?;
+  values: sep(dec{1,3}, ","){2,3};
+  ";";
+};
+
+# A choice whose empty arm takes what no other arm does.
+unit tail limit 8 = {
+  kind: choice { a: "a"; b: "b"; neither: empty; };
+  ";";
+};
+
+# Alternatives told apart after the literal bytes they share.
+unit words limit 8 = {
+  w: span("ab" | "abc" | "b");
+  ";";
+};
+
+# Case-insensitive literals deciding a choice.
+unit method limit 16 = {
+  m: choice { get: i"get"; put: i"put"; post: i"post"; };
+  " ";
+};
+
+# as: a record parsed over a span, with matched and left inside it.
+unit nested limit 64 = {
+  raw: bytes[6];
+  let inner = raw as { a: u16be; let m = matched; let rest = left; b: bytes; };
+};
+
+# An error inside an as: found where the expression is evaluated.
+unit as_error limit 16 = {
+  raw: bytes[4];
+  ";";
+  let n = raw as dec{1,4};
+};
+
+# Records that hold others of their own type, which go behind pointers:
+# each is built where it goes, in the output area, as it starts. So a parse
+# that fails can hold more than one that doesn't: each node begun on its
+# way down, its subtree unfinished, has cost a byte or two.
+rule node = { v: u8; low: ("(" node ")")?; high: ("[" node "]")?; };
+unit tree limit 64 depth 6 = node;
+
+# Two records that hold each other: odd holds even behind a pointer, even
+# holds odd where it is.
+rule even = { n: u8; next: ("+" odd)?; };
+rule odd = { n: u8; next: ("-" even)?; };
+unit chain limit 64 depth 8 = even;
+
+# A record whose value is dropped: built aside, and given back after it.
+unit dropped limit 4 = {
+  skip({ a: u8; check small: a < 10; });
+  b: u8;
+};
+
+unit header limit 2 = { kind: u8; len: u8; };
+unit semicolon limit 1 = ";";
+unit word limit 16 = span([a-z]+);
+
+# Statements no format uses: var and assignment, if and else, skip of a unit,
+# align with any byte, end, and a check after a loop.
+protocol walk {
+  var seen = 0;
+  loop {
+    let h = header;
+    seen = seen + 1;
+    if (h.kind == 1) {
+      deliver h;
+      data(h.len);
+    } else {
+      if (h.kind == 2) {
+        skip until(";");
+        skip semicolon;
+      } else {
+        break;
+      }
+    }
+  }
+  check few: seen <= 4;
+  align(4, any);
+  end;
+}
+
+# run without until, a unit within a length, and data to the end.
+protocol framed_word {
+  let h = header;
+  deliver h;
+  let w = in[h.len] word;
+  deliver w;
+  run rest;
+}
+
+protocol rest {
+  data_to_end;
+}

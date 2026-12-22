@@ -1,0 +1,73 @@
+# Grammars lsc accepts: decisions that come close to a conflict but are
+# made by one byte, or by the end of a region, or not by a byte at all.
+# Each errors/grammar_*.lss is one that isn't.
+
+# Alternatives that share their first bytes, told apart after them; "t"
+# ends where the others go on, which is fine where nothing follows it.
+rule word = "true" | "trap" | "null" | i"nan" | "t";
+unit word_unit limit 8 = word;
+
+# Exact counts don't decide: hex{2} hex{2} is four digits, and the last
+# [0-9] is the fourth digit after three.
+rule exact = { a: hex{2}; b: hex{2}; c: [0-9]{3}; d: [0-9]; };
+
+# The end of a region is a token: "!"? and [a-z]* stop there, so what
+# follows the region can start with the same bytes.
+rule ends = {
+  name: sized<u8> [a-z]*;
+  [a-z];
+  bang: sized<u8, 0..1> "!"?;
+  "!";
+  text: bytes until("\r\n");
+  "\r\n";
+  rest: sized<u16be> { n: u8; let after = left; bytes; };
+};
+
+# A choice with an arm that matches nothing takes what follows it, if no
+# other arm starts with that.
+rule sign = choice { minus: "-"; plus: "+"; none: empty; };
+rule number = { sign: sign; digits: dec{1,9}; };
+
+# A list stops where what follows it can't be a separator.
+rule numbers = { list: sep(number, ","){0,16}; ";"; };
+
+# A rule's follow is the union of where it's used: word2 is followed by
+# "=" in one place and ";" in another, neither a letter.
+rule word2 = [a-z]+;
+rule pair = { key: word2; "="; value: word2; ";"; };
+
+# `as` parses a span on its own: what follows it there is the span's end.
+rule parsed = { raw: bytes[4]; let value = raw as dec{1,4}; };
+
+# Recursion: the shortest way through a rule is its fewest bytes, so a
+# count of pairs read at run time is bounded by it.
+rule value = choice {
+  list: "[" sep(value, ","){0,99} "]";
+  pair: "p" { first: value; second: value; };
+  leaf: "l";
+};
+rule map = { n: u8; entries: value{n}; };
+unit value_unit limit 4096 depth 32 = value;
+unit map_unit limit 4096 depth 32 = map;
+
+unit exact_unit limit 16 = exact;
+unit ends_unit limit 1024 = ends;
+unit numbers_unit limit 256 = numbers;
+unit pair_unit limit 64 = pair;
+unit parsed_unit limit 8 = parsed;
+
+# Units read from the stream end without looking past their last byte; one
+# that reads to the end of its region gets one with in[n].
+unit line limit 256 = { text: bytes until("\n"); "\n"; };
+unit body limit 1024 = bytes;
+unit maybe limit 1 = "x"?;
+protocol lines(k: u64) {
+  loop {
+    let l = line;
+    if (l.text == "") { break; }
+  }
+  let b = in[k] body;
+  while (k > 0) {
+    let m = in[1] maybe;
+  }
+}

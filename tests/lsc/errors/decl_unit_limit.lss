@@ -1,0 +1,2 @@
+# expect: 2:8: expected limit: a unit has a limit in bytes
+unit u = u8;

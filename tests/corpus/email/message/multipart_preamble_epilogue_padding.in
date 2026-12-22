@@ -1,0 +1,15 @@
+Date: Fri, 4 Dec 2026 10:00:00 +0000
+From: a@example.org
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary=b1
+
+preamble
+--b1 	
+
+one
+--b1 	
+Content-Type: text/plain
+
+two
+--b1--  
+epilogue

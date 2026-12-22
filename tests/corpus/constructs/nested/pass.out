@@ -1,0 +1,10 @@
+value #1 nested {
+  raw: "\x00\x05abcd"@0
+  inner: {
+    a: 5
+    m: "\x00\x05"@0
+    rest: 4
+    b: "abcd"@2
+  }
+}
+done

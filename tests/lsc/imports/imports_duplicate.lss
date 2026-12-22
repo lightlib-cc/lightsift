@@ -1,0 +1,5 @@
+# A name declared both here and in a file this one imports: the error is
+# here, the declaration nearer the root, and the note is in the import.
+import "cycle_a.lss";
+
+rule b = u16be;

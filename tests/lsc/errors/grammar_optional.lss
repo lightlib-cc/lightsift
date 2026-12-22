@@ -1,0 +1,4 @@
+# expect: 3:15: an optional term and what follows it can both start with 'a': the term through "a", and what follows through [a-z]
+# An optional term and what follows it.
+rule r = { "a"?; [a-z]; };
+unit u limit 9 = r;

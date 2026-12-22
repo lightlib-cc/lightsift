@@ -1,0 +1,2 @@
+# expect: 2:12: an empty list in parentheses: leave the parentheses out
+rule r = a();

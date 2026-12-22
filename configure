@@ -1,0 +1,426 @@
+#!/bin/sh
+# lightsift — configure script
+# Generates build.ninja for the selected build mode.
+#
+# Usage:
+#   ./configure              — release (default)
+#   ./configure debug        — debug symbols, no optimization
+#   ./configure tiny         — minimal size
+#   ./configure ubsan        — undefined behavior traps, debug symbols
+#   ./configure hosted       — with libc, under AddressSanitizer and
+#                              UndefinedBehaviorSanitizer: the lane of the
+#                              fuzzers (docs/testing.md)
+#   ./configure clean        — remove build artifacts, the submodule's too
+#
+# Then, in the tree root:
+#   ninja                    — build lsc and its suite, and compile the
+#                              header, and the examples when the tree has them
+#   ninja test               — run tests/test_lsc.c, tests/lsc/run.sh and
+#                              tests/corpus/run.sh, and in hosted mode
+#                              tests/hosted.c
+#
+# The modes are lightc's, plus hosted. debug, release, tiny and ubsan build
+# freestanding programs on lightc, as lightc builds its own. hosted builds
+# with the C library instead, so that the code that calls nothing in
+# liblightc.a — the core, and lsc but its main — can run under the
+# sanitizers before lightc has a hosted lane of its own (docs/design.md,
+# Where it lives). There lsc's main runs on tools/lsc/sys_hosted.c.
+#
+# lightc is found in this order, as lightbox finds it:
+#   1. LIGHTC=/path   in the environment
+#   2. lightc/        the pinned git submodule (git submodule update --init)
+#   3. ../lightc/     a sibling checkout
+# Only the submodule is configured and built from here, in the same mode as
+# lightsift, so that both agree on NDEBUG and what follows from it. A
+# LIGHTC= or sibling tree is someone else's working copy: lightsift links
+# its build/liblightc.a, and stops with a hint if there is none.
+#
+# Environment (an empty value counts as unset):
+#   CC      — the compiler (default gcc). It sets the target: the arch is the
+#             first field of `$CC -dumpmachine`, x86_64 or aarch64. A cross
+#             compiler builds everything; ninja test then can't run it.
+#   CFLAGS  — added after configure's own C flags, so they can override them.
+#             CI passes -Werror. lightc's own build doesn't get them.
+#   LDFLAGS — added after configure's own link flags.
+#   LIGHTC  — the lightc tree to build against.
+
+set -e
+
+CC=${CC:-gcc}
+BUILDDIR="build"
+
+# CDPATH= keeps cd from looking up the path in the caller's CDPATH.
+CDPATH= cd -- "$(dirname -- "$0")"
+
+MODE="${1:-release}"
+
+if [ "$MODE" = clean ]; then
+    echo "Cleaning ${BUILDDIR}/"
+    rm -rf "$BUILDDIR"
+    # The submodule's build too, which configure makes there; never a
+    # LIGHTC= or sibling tree's, which are someone else's.
+    if [ -z "$LIGHTC" ] && [ -f lightc/configure ] && [ -f lightc/build.ninja ]; then
+        (cd lightc && ./configure clean > /dev/null && rm -f build.ninja .ninja_log .ninja_deps)
+        echo "Cleaning lightc/build/"
+    fi
+    exit 0
+fi
+
+case "$MODE" in
+    debug|release|tiny|ubsan|hosted) ;;
+    *)
+        echo "Unknown mode: $MODE"
+        echo "Usage: $0 [debug|release|tiny|ubsan|hosted|clean]"
+        exit 1
+        ;;
+esac
+
+# --- lightc ---
+
+if [ -n "$LIGHTC" ]; then
+    LIGHTC_KIND=external
+    LIGHTC_HOW="LIGHTC="
+elif [ -f lightc/include/lightc/version.h ]; then
+    LIGHTC=lightc
+    LIGHTC_KIND=submodule
+    LIGHTC_HOW="the submodule"
+elif [ -f ../lightc/include/lightc/version.h ]; then
+    LIGHTC=../lightc
+    LIGHTC_KIND=external
+    LIGHTC_HOW="a sibling checkout"
+else
+    echo "lightc not found. Fetch the pinned submodule:"
+    echo "  git submodule update --init"
+    echo "or name a lightc tree: LIGHTC=/path/to/lightc ./configure"
+    exit 1
+fi
+LIGHTC=${LIGHTC%/}
+if [ ! -f "$LIGHTC/include/lightc/version.h" ]; then
+    echo "$LIGHTC is not a lightc tree: it has no include/lightc/version.h"
+    exit 1
+fi
+# ninja splits a path at spaces and takes $ and : as its own.
+case "$LIGHTC" in
+    *[!A-Za-z0-9/._+-]*)
+        echo "LIGHTC=$LIGHTC: only letters, digits and /._+- may be in the path"
+        exit 1
+        ;;
+esac
+
+# The version, from the one place lightc writes it, as lightc's configure
+# reads it.
+LIGHTC_VERSION=$(awk '$1 == "#define" && $2 ~ /^LC_VERSION_(MAJOR|MINOR|PATCH)$/ { if (!($2 in v)) n++; v[$2] = $3 }
+                      END { if (n == 3) print v["LC_VERSION_MAJOR"] "." v["LC_VERSION_MINOR"] "." v["LC_VERSION_PATCH"] }' \
+                 "$LIGHTC/include/lightc/version.h")
+if [ -z "$LIGHTC_VERSION" ]; then
+    echo "$LIGHTC/include/lightc/version.h does not define LC_VERSION_MAJOR, _MINOR and _PATCH"
+    exit 1
+fi
+LIGHTC_MAJOR=${LIGHTC_VERSION%%.*}
+LIGHTC_MINOR=${LIGHTC_VERSION#*.}
+LIGHTC_PATCH=${LIGHTC_MINOR#*.}
+LIGHTC_MINOR=${LIGHTC_MINOR%%.*}
+
+# 0.2.1 is the first lightc with the stack protector's canary and
+# __stack_chk_fail, which every freestanding object here is built to use,
+# and 0.2 the first with what the examples use, such as lc_format_length.
+# 0.2.0 is 0.2.0-rc3 unchanged, without them. The submodule pins 0.2.1.
+if [ $((LIGHTC_MAJOR * 10000 + LIGHTC_MINOR * 100 + LIGHTC_PATCH)) -lt 201 ]; then
+    echo "$LIGHTC is lightc $LIGHTC_VERSION; lightsift needs 0.2.1 or newer"
+    exit 1
+fi
+
+# The ABI tag every object compiled with lightc's headers refers to
+# (<lightc/version.h>). liblightc.a defines it; a hosted program links no
+# liblightc.a, so its link defines the tag instead.
+ABI_TAG="lc_abi_${LIGHTC_MAJOR}_${LIGHTC_MINOR}"
+
+# --- C23 (GCC 14 and newer say -std=c23, older ones -std=c2x) ---
+
+if $CC -std=c23 -x c -E /dev/null >/dev/null 2>&1; then
+    CSTD="-std=c23"
+else
+    CSTD="-std=c2x"
+fi
+
+# --- Target arch: the first field of CC's target triple ---
+
+if ! TARGET=$($CC -dumpmachine 2>/dev/null) || [ -z "$TARGET" ]; then
+    echo "'$CC -dumpmachine' failed: set CC to a GCC or clang for x86_64 or aarch64"
+    exit 1
+fi
+ARCH=${TARGET%%-*}
+case "$ARCH" in
+    x86_64)  ARCH_FLAGS="" ;;
+    aarch64) ARCH_FLAGS="-mno-outline-atomics" ;;
+    *)
+        echo "Unsupported architecture: $ARCH ($CC targets $TARGET)"
+        exit 1
+        ;;
+esac
+
+# --- Build mode ---
+
+WARN="-Wall -Wextra -Wpedantic"
+
+# The stack protector, in every mode: each function with an array, or a
+# local whose address it takes, checks a canary as it returns, and an
+# overrun that reaches it ends the process. Named here, as lightc names it,
+# since a compiler such as clang doesn't default to it. lightc seeds the
+# canary before main and defines __stack_chk_fail (0.2.1 and later).
+PROTECT="-fstack-protector-strong"
+
+# What lightc gives a program on it: no C library, and math that gives the
+# same bits on both arches. A program links as a static executable with
+# lightc's linker script and the flags of lightc.pc's libs_nopie: a GNU
+# build ID, which the script keeps, and --gc-sections, which keeps only
+# what the program reaches. lightc's next release makes a static PIE the
+# default; lightsift follows when it pins that release.
+FREESTANDING="-ffreestanding $PROTECT -fno-math-errno -ffp-contract=off${ARCH_FLAGS:+ ${ARCH_FLAGS}}"
+LINK_LIGHTC="-static -no-pie -nostdlib -nostartfiles -nodefaultlibs -Wl,--build-id=sha1 -Wl,--gc-sections"
+LDSCRIPT="lightc.ld"
+
+HOSTED=0
+case "$MODE" in
+    debug)
+        MODE_CFLAGS="$CSTD -O0 -g3 $WARN $FREESTANDING"
+        DESC="debug (no optimization, full debug symbols)"
+        ;;
+    release)
+        MODE_CFLAGS="$CSTD -O2 -DNDEBUG $WARN $FREESTANDING"
+        DESC="release (optimized)"
+        ;;
+    tiny)
+        MODE_CFLAGS="$CSTD -Os -DNDEBUG $WARN $FREESTANDING -fno-asynchronous-unwind-tables"
+        LDSCRIPT="lightc-tiny.ld"
+        DESC="tiny (minimal size)"
+        ;;
+    # As lightc's ubsan: every failed check is a trap instruction, since a
+    # freestanding program has no sanitizer runtime.
+    ubsan)
+        MODE_CFLAGS="$CSTD -O1 -g $WARN $FREESTANDING -fsanitize=undefined -fsanitize-trap=all"
+        DESC="ubsan (undefined behavior traps, debug symbols)"
+        ;;
+    # With the C library and the sanitizers' runtimes, which report what
+    # failed and where. -fno-sanitize-recover makes every report fatal, so a
+    # test fails on it. The fuzzers will be built in this mode, with clang's
+    # libFuzzer.
+    hosted)
+        SANITIZE="-fsanitize=address,undefined -fno-sanitize-recover=all"
+        MODE_CFLAGS="$CSTD -O1 -g $WARN $SANITIZE $PROTECT -fno-omit-frame-pointer"
+        DESC="hosted (C library, AddressSanitizer and UndefinedBehaviorSanitizer)"
+        HOSTED=1
+        ;;
+esac
+
+if [ "$HOSTED" -eq 1 ]; then
+    MODE_LDFLAGS="$SANITIZE -Wl,--defsym=$ABI_TAG=0"
+    LIGHTC_LIB=""
+else
+    MODE_LDFLAGS="$LINK_LIGHTC -T $LIGHTC/$LDSCRIPT"
+    LIGHTC_LIB="$LIGHTC/build/liblightc.a"
+fi
+
+mkdir -p "$BUILDDIR"
+
+# A compiler without the sanitizers' runtimes fails every hosted link, so
+# say it once here. GCC keeps them in packages of their own.
+if [ "$HOSTED" -eq 1 ]; then
+    printf 'int main(void) { return 0; }\n' > "$BUILDDIR/sanitize-probe.c"
+    if ! $CC $SANITIZE "$BUILDDIR/sanitize-probe.c" -o "$BUILDDIR/sanitize-probe" >/dev/null 2>&1; then
+        rm -f "$BUILDDIR/sanitize-probe.c" "$BUILDDIR/sanitize-probe"
+        echo "$CC can't link a program with $SANITIZE."
+        echo "Install its sanitizer runtimes (libasan and libubsan for GCC), or use CC=clang."
+        exit 1
+    fi
+    rm -f "$BUILDDIR/sanitize-probe.c" "$BUILDDIR/sanitize-probe"
+fi
+
+# --- lightc's library ---
+
+# The submodule is configured here, in this mode, with this compiler, and
+# ninja builds its library as a step of lightsift's build. lightc gets
+# none of lightsift's CFLAGS and LDFLAGS.
+LIGHTC_EDGES=""
+if [ "$HOSTED" -eq 0 ]; then
+    if [ "$LIGHTC_KIND" = submodule ]; then
+        if ! (cd "$LIGHTC" && CFLAGS= LDFLAGS= CC="$CC" ./configure "$MODE" > ../"$BUILDDIR"/lightc-configure.log 2>&1); then
+            echo "lightc's configure failed; its output is in $BUILDDIR/lightc-configure.log"
+            exit 1
+        fi
+        LIGHTC_EDGES="
+# lightc's ninja decides whether its library is current; restat keeps what
+# links it from relinking when it is.
+rule lightc
+  command = ninja -C $LIGHTC build/liblightc.a > \$builddir/lightc-build.log 2>&1 || { cat \$builddir/lightc-build.log; exit 1; }
+  description = NINJA $LIGHTC build/liblightc.a
+  restat = 1
+
+build $LIGHTC_LIB: lightc | always
+build always: phony
+"
+    elif [ ! -f "$LIGHTC_LIB" ]; then
+        echo "$LIGHTC_LIB does not exist."
+        echo "  $LIGHTC is not lightsift's own submodule, so lightsift won't configure or build it."
+        echo "  Build it yourself:   (cd $LIGHTC && ./configure $MODE && ninja build/liblightc.a)"
+        echo "  or use the pinned copy:   git submodule update --init"
+        exit 1
+    fi
+fi
+
+# --- What gets built ---
+
+# lsc's library: everything but its main and its system layer. It calls
+# nothing in liblightc.a, so every mode builds it the same way.
+LSC_LIB="lex parse dump check layout analyze bounds run lower write"
+LSC_OBJS=""
+for f in $LSC_LIB main; do
+    LSC_OBJS="$LSC_OBJS \$builddir/lsc/$f.o"
+done
+
+BUILDS=""
+for f in $LSC_LIB main; do
+    BUILDS="${BUILDS}build \$builddir/lsc/$f.o: cc tools/lsc/$f.c
+"
+done
+
+if [ "$HOSTED" -eq 1 ]; then
+    # lsc on the C library, the header beside libc's, and tests/hosted.c.
+    BUILDS="${BUILDS}build \$builddir/lsc/sys_hosted.o: cc tools/lsc/sys_hosted.c
+build \$builddir/lsc/lsc: link$LSC_OBJS \$builddir/lsc/sys_hosted.o
+build \$builddir/hosted.o: cc tests/hosted.c
+build \$builddir/hosted: link \$builddir/hosted.o
+build test-hosted: run \$builddir/hosted
+"
+    TARGETS="\$builddir/lsc/lsc \$builddir/header.o \$builddir/hosted"
+    TESTS="test-hosted test-lsc-cases test-corpus"
+else
+    # lsc on lightc; its suite on lightc's tests/test.h; the examples, when
+    # the tree has them, which compile but don't link yet: nothing
+    # implements the API.
+    LIB_OBJS=""
+    for f in $LSC_LIB; do
+        LIB_OBJS="$LIB_OBJS \$builddir/lsc/$f.o"
+    done
+    BUILDS="${BUILDS}build \$builddir/lsc/sys_lightc.o: cc tools/lsc/sys_lightc.c
+build \$builddir/lsc/lsc: link$LSC_OBJS \$builddir/lsc/sys_lightc.o | $LIGHTC_LIB
+  libs = $LIGHTC_LIB
+build \$builddir/test_lsc.o: cc tests/test_lsc.c
+  cflags = \$cflags -I$LIGHTC/tests -Itools/lsc
+build \$builddir/test_lsc: link \$builddir/test_lsc.o$LIB_OBJS | $LIGHTC_LIB
+  libs = $LIGHTC_LIB
+build test-lsc-unit: run \$builddir/test_lsc
+"
+    TARGETS="\$builddir/lsc/lsc \$builddir/test_lsc \$builddir/header.o"
+    for f in examples/*.c; do
+        [ -f "$f" ] || continue
+        BUILDS="${BUILDS}build \$builddir/${f%.c}.o: cc $f
+"
+        TARGETS="$TARGETS \$builddir/${f%.c}.o"
+    done
+    TESTS="test-lsc-unit test-lsc-cases test-corpus"
+fi
+
+# --- The verifier (ROADMAP 2.2) ---
+# src/verify.c builds in every mode. tests/test_verify.c runs it over what
+# lsc compiles in process, so it links lsc's library: on lightc's
+# tests/test.h in the freestanding modes, on the C library under the
+# sanitizers in hosted mode.
+VERIFY_OBJS=" \$builddir/verify.o"
+for f in $LSC_LIB; do
+    VERIFY_OBJS="$VERIFY_OBJS \$builddir/lsc/$f.o"
+done
+BUILDS="${BUILDS}build \$builddir/verify.o: cc src/verify.c
+build \$builddir/test_verify.o: cc tests/test_verify.c
+"
+if [ "$HOSTED" -eq 1 ]; then
+    BUILDS="${BUILDS}  cflags = \$cflags -DVERIFY_HOSTED -Itools/lsc
+build \$builddir/test_verify: link \$builddir/test_verify.o$VERIFY_OBJS
+"
+else
+    BUILDS="${BUILDS}  cflags = \$cflags -I$LIGHTC/tests -Itools/lsc
+build \$builddir/test_verify: link \$builddir/test_verify.o$VERIFY_OBJS | $LIGHTC_LIB
+  libs = $LIGHTC_LIB
+"
+fi
+BUILDS="${BUILDS}build test-verify: run \$builddir/test_verify
+"
+TARGETS="$TARGETS \$builddir/test_verify"
+TESTS="$TESTS test-verify"
+
+# --- The compiled formats (ROADMAP 2.1) ---
+# lsc writes each format's .lsf, .lsf.c and .h into build/gen/, and each
+# .lsf.c compiles, its header with it: the header's _Static_asserts hold for
+# this target. lsc runs as part of the build, so a cross build, whose lsc
+# can't run here, leaves them out; ci/headers.sh compiles tests/http1.h for
+# any target.
+GEN_BUILDS=""
+if [ "$ARCH" = "$(uname -m)" ]; then
+    for f in formats/*.lss tests/corpus/*.lss; do
+        name=${f##*/}
+        name=${name%.lss}
+        GEN_BUILDS="${GEN_BUILDS}build \$builddir/gen/$name.lsf \$builddir/gen/$name.lsf.c \$builddir/gen/$name.h: lsc_write $f | \$builddir/lsc/lsc $(echo formats/lib/*.lss)
+build \$builddir/gen/$name.lsf.o: cc \$builddir/gen/$name.lsf.c
+"
+        TARGETS="$TARGETS \$builddir/gen/$name.lsf.o"
+    done
+fi
+
+# --- Generate build.ninja ---
+
+cat > build.ninja << EOF
+# Generated by ./configure $MODE. Do not edit.
+
+builddir = $BUILDDIR
+cc = $CC
+cflags = $MODE_CFLAGS -Iinclude -Itests -I$LIGHTC/include${CFLAGS:+ ${CFLAGS}}
+ldflags = $MODE_LDFLAGS${LDFLAGS:+ ${LDFLAGS}}
+libs =
+
+rule cc
+  command = \$cc \$cflags -MD -MF \$out.d -c \$in -o \$out
+  depfile = \$out.d
+  deps = gcc
+  description = CC \$out
+
+rule link
+  command = \$cc \$in \$libs \$ldflags -o \$out
+  description = LINK \$out
+
+rule run
+  command = \$in
+  description = RUN \$in
+
+# The cases of tests/lsc/: every format, the trees of tests/lsc/parse/ and
+# the errors of tests/lsc/errors/.
+rule lsc_cases
+  command = sh tests/lsc/run.sh \$builddir/lsc/lsc
+  description = TEST tests/lsc
+
+# The format corpora of tests/corpus/, run whole and split by lsc's reference
+# interpreter.
+rule corpus
+  command = sh tests/corpus/run.sh \$builddir/lsc/lsc
+  description = TEST tests/corpus
+
+build \$builddir/header.o: cc tests/header.c
+$BUILDS$LIGHTC_EDGES
+# lsc writes a format's compiled format and header (ROADMAP 2.1).
+rule lsc_write
+  command = mkdir -p \$builddir/gen && \$builddir/lsc/lsc --write --out \$builddir/gen \$in
+  description = LSC \$in
+
+$GEN_BUILDS
+build test-lsc-cases: lsc_cases | \$builddir/lsc/lsc tests/lsc/run.sh
+build test-corpus: corpus | \$builddir/lsc/lsc tests/corpus/run.sh
+
+build all: phony $TARGETS
+build test: phony $TESTS | all
+
+default all
+EOF
+
+echo "Configured: $DESC"
+echo "  CC      $CC ($ARCH)"
+echo "  lightc  $LIGHTC, $LIGHTC_VERSION ($LIGHTC_HOW)"
+echo "Run ninja to build, ninja test to test."

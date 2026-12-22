@@ -1,0 +1,6 @@
+value #1 document positive_fixint {
+  b: "\x01"@0
+  value: 1
+}
+release #1 document
+error TRUNCATED @3 unit document rule value

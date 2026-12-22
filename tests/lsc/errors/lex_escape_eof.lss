@@ -1,0 +1,2 @@
+# expect: 2:11: an escape at the end of the file
+rule r = "\

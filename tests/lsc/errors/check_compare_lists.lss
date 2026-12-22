@@ -1,0 +1,2 @@
+# expect: 2:36: == and != compare integers, bools and spans, not a list
+rule r = { a: u8*; b: u8*; check a == b; };

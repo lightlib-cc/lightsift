@@ -1,0 +1,2 @@
+# expect: 2:25: each side of ~= is a span, not a u64
+rule r = { a: u8; check a ~= 1; };

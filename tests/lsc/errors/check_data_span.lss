@@ -1,0 +1,2 @@
+# expect: 2:19: data's length is a u64, not a span
+protocol p { data("x"); }

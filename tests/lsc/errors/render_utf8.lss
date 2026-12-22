@@ -1,0 +1,2 @@
+# expect: 2:21: expected ';' to end the declaration
+rule r = "café" "x" ]; # é

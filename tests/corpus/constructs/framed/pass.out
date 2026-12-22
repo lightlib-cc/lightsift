@@ -1,0 +1,8 @@
+value #1 framed {
+  n: 4
+  body: {
+    k: "ab"@1
+    rest: "c"@4
+  }
+}
+done

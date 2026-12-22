@@ -1,0 +1,2 @@
+# expect: 2:13: '~' alone: '~=' compares spans without case
+const A = s ~ "x";

@@ -1,0 +1,2 @@
+# expect: 2:30: unknown name b
+rule r = { a: u8; check a == b; };

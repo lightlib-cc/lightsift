@@ -1,0 +1,2 @@
+# expect: 2:6: a reserved word, which can't be a name (docs/language.md lists them)
+rule bytes = u8;

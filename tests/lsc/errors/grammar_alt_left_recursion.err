@@ -1,0 +1,6 @@
+tests/lsc/errors/grammar_alt_left_recursion.lss:3:18: error: two alternatives can start with 'b': this one with "b"; the other through r > "b"
+  rule r = r "a" | "b";
+                   ^
+tests/lsc/errors/grammar_alt_left_recursion.lss:3:18: note: the other starts with it here
+  rule r = r "a" | "b";
+                   ^

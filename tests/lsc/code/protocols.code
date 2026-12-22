@@ -1,0 +1,100 @@
+func 0 unit head
+  PLACE record head
+  INT u8
+  SET head.kind
+  INT u8
+  SET head.len
+  OUT
+  RET
+
+func 1 unit word
+  PLACE record t2
+  MARK
+  SCAN [a-z] more [a-z] {1,-}
+  SPAN
+  SET t2.0
+  OUT
+  RET
+
+func 2 unit semi
+  LIT ";"
+  RET
+
+func 3 protocol stream
+  CONST u64 0
+  VSET v0
+  LOOP
+    MORE
+    IF
+      then:
+        SCOPE 1
+          UNIT head -> u0
+          VGET v0
+          CONST u64 1
+          ADD u64
+          VSET v0
+          UREF u0
+          FIELD head.kind
+          CONST u64 0
+          EQ u64
+          IF
+            then:
+              BREAK 4
+            else:
+              UREF u0
+              FIELD head.kind
+              CONST u64 1
+              EQ u64
+              IF
+                then:
+                  SCOPE 1
+                    UREF u0
+                    FIELD head.len
+                    UNIT word -> u1 in[pop]
+                    DELIVER u1
+                else:
+                  DISCARD head
+                  LIT_SPAN ";"
+                  DELIM 1
+                  DATA_UNTIL
+                  DISCARD semi
+          SIGNAL 0
+      else:
+        BREAK 2
+  VGET v0
+  CONST u64 100
+  LT u64
+  CHECK bounded
+  ALIGN 4 '\x00'
+  CONST u64 3
+  RUN_UNTIL inner
+    LIT_SPAN "--"
+    DELIM 1
+  LIT_SPAN "\n"
+  DELIM 1
+  SKIP_UNTIL
+  EXPECT_END
+  RET
+
+func 4 protocol inner (1 args)
+  PARAM 0
+  DATA
+  LIT_SPAN ","
+  DELIM 1
+  SKIP_UNTIL
+  LOOP
+    SCOPE 1
+      UNIT head -> u0
+      DELIVER u0
+      BREAK 2
+  DATA_TO_END
+  RET
+
+func 5 unit head
+  FRAME record head
+  INT u8
+  SET head.kind
+  INT u8
+  SET head.len
+  OUT
+  RET

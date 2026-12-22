@@ -1,0 +1,6 @@
+tests/lsc/errors/check_match_same_key.lss:2:52: error: two arms with the same key
+  rule r = { t: u8; v: match (t) { 1, 2 => a: u8; 3, 1 => b: u16be; }; };
+                                                     ^
+tests/lsc/errors/check_match_same_key.lss:2:34: note: the other is here
+  rule r = { t: u8; v: match (t) { 1, 2 => a: u8; 3, 1 => b: u16be; }; };
+                                   ^

@@ -1,0 +1,2 @@
+# expect: 2:13: a constant shifted past 64 bits
+const X = 1 << 64;

@@ -1,0 +1,3 @@
+tests/lsc/errors/render_utf8.lss:2:21: error: expected ';' to end the declaration
+  rule r = "café" "x" ]; # é
+                      ^

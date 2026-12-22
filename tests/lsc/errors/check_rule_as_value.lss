@@ -1,0 +1,3 @@
+# expect: 3:27: r is a rule, not a value: parse a span with it, s as r
+rule r = u8;
+rule s = { a: u8; let x = r; };

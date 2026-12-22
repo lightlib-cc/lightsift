@@ -1,0 +1,2 @@
+# expect: 2:11: \x takes two hex digits
+rule r = "\x4";

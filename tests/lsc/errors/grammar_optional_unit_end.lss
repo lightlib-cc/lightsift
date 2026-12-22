@@ -1,0 +1,4 @@
+# expect: 3:22: an optional term and what follows it can both start with the end of the region: the term through end, and the end of unit u
+# end matches at the end of the unit, which is what follows it.
+rule r = { "a"; (end)?; };
+unit u limit 9 = r;

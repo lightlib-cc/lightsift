@@ -1,0 +1,4 @@
+# expect: 3:12: a list's separator and what follows the list can both start with ',': the separator through ",", and what follows through ","
+# A list's separator, and the same byte after the list.
+rule r = { sep([a-z], ","); ","; };
+unit u limit 9 = r;

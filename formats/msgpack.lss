@@ -1,0 +1,81 @@
+# MessagePack (the msgpack/msgpack repository's spec.md): a binary encoding
+# of JSON-like values.
+#
+# Here for the shape it shares with CBOR and many binary formats:
+#   - A value describes itself with its first byte, whose range decides the
+#     type and sometimes holds the value too.
+#   - Arrays and maps carry a count of elements, not a length in bytes, so the
+#     number of repetitions is read at run time: value{n}.
+#   - It has signed integers, floats, byte strings and nesting.
+#
+# STRICT: strings are valid UTF-8, as the spec's str type says they are; the
+# byte 0xc1, which the spec never uses, is refused; nesting deeper than
+# MAX_DEPTH is refused.
+#
+# A value takes more memory than its bytes: a one-byte integer becomes a value
+# struct of a few dozen bytes. lsc's memory bound for a document of `limit`
+# bytes says how much, so choose the limit with that in mind.
+
+import "lib/utf8.lss";
+
+const MAX_DEPTH = 64;
+
+unit document limit 2^20 depth MAX_DEPTH = value;
+
+protocol stream {                # values one after another, as a socket carries them
+  while (more) {
+    let v = document;
+    deliver v;
+  }
+}
+
+rule value = choice {
+  positive_fixint: { b: span([\x00-\x7f]); let value = b[0]; };
+  fixmap:          { b: span([\x80-\x8f]); entries: entry{b[0] & 0x0f}; };
+  fixarray:        { b: span([\x90-\x9f]); items: value{b[0] & 0x0f}; };
+  fixstr:          { b: span([\xa0-\xbf]); text: in[b[0] & 0x1f] utf8_text; };
+  nil:             "\xc0";
+  false_value:     "\xc2";       # tags become C names, and false and true are C keywords
+  true_value:      "\xc3";
+  bin8:            "\xc4" sized<u8> bytes;
+  bin16:           "\xc5" sized<u16be> bytes;
+  bin32:           "\xc6" sized<u32be> bytes;
+  ext8:            { "\xc7"; size: u8;    type: i8; data: bytes[size]; };
+  ext16:           { "\xc8"; size: u16be; type: i8; data: bytes[size]; };
+  ext32:           { "\xc9"; size: u32be; type: i8; data: bytes[size]; };
+  float32:         "\xca" f32be;
+  float64:         "\xcb" f64be;
+  uint8:           "\xcc" u8;
+  uint16:          "\xcd" u16be;
+  uint32:          "\xce" u32be;
+  uint64:          "\xcf" u64be;
+  int8:            "\xd0" i8;
+  int16:           "\xd1" i16be;
+  int32:           "\xd2" i32be;
+  int64:           "\xd3" i64be;
+  fixext1:         "\xd4" fixext(1);
+  fixext2:         "\xd5" fixext(2);
+  fixext4:         "\xd6" fixext(4);
+  fixext8:         "\xd7" fixext(8);
+  fixext16:        "\xd8" fixext(16);
+  str8:            "\xd9" sized<u8> utf8_text;
+  str16:           "\xda" sized<u16be> utf8_text;
+  str32:           "\xdb" sized<u32be> utf8_text;
+  array16:         { "\xdc"; n: u16be; items: value{n}; };
+  array32:         { "\xdd"; n: u32be; items: value{n}; };
+  map16:           { "\xde"; n: u16be; entries: entry{n}; };
+  map32:           { "\xdf"; n: u32be; entries: entry{n}; };
+  negative_fixint: { b: span([\xe0-\xff]); let value = signed(b[0]) - 256; };
+};                                # 0xc1 has no arm: MISMATCH
+
+rule entry = {
+  key:   value;
+  value: value;
+};
+
+rule fixext(n: u64) = {
+  type: i8;
+  data: bytes[n];
+};
+
+rule utf8_text = ([\x00-\x7f] | utf8)*;   # text: the span of the string

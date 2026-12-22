@@ -1,0 +1,2 @@
+# expect: 2:27: what as parses is a span, not a u64
+rule r = { a: u8; let x = a as u8; };

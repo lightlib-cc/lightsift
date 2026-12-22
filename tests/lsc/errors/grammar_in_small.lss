@@ -1,0 +1,4 @@
+# expect: 3:10: a region of 2 bytes, and what's in it needs at least 3
+# A region too small for what's in it.
+rule r = in[2] "abc";
+unit u limit 9 = r;

@@ -1,0 +1,2 @@
+# expect: 2:23: pad to a multiple of 0
+rule r = { a: u8; pad(0, "\0"); };

@@ -1,0 +1,5 @@
+# expect: 3:18: a repetition's element and what follows it can both start with 'a': the element through [a-z], and what follows through word > [a-z]
+# [a-z]+ as an element of a repetition: another element can start where it goes on.
+rule word = [a-z]+;
+rule r = word*;
+unit u limit 99 = r;

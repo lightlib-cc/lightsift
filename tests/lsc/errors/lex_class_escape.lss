@@ -1,0 +1,2 @@
+# expect: 2:11: an unknown escape: a class takes \r \n \t \0 \\ \" \' \xHH \] \- and \^
+rule r = [\d];

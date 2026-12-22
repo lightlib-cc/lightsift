@@ -1,0 +1,6 @@
+tests/lsc/errors/grammar_alt_same.lss:3:17: error: after "ab", two alternatives can both end there: at most one can
+  rule r = "ab" | "ab";
+                  ^
+tests/lsc/errors/grammar_alt_same.lss:3:10: note: the other is here
+  rule r = "ab" | "ab";
+           ^

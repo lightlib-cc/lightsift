@@ -1,0 +1,19 @@
+value #1 document {
+  value: object {
+    members: [
+      {
+        key: "a"@2
+        value: number "1"@6
+      }
+      {
+        key: "A"@10
+        value: number "2"@14
+      }
+      {
+        key: "ab"@18
+        value: number "3"@23
+      }
+    ]
+  }
+}
+done

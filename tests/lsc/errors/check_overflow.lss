@@ -1,0 +1,2 @@
+# expect: 2:12: constant arithmetic outside what a u64 holds
+const X = 2^64;

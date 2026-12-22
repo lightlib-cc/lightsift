@@ -1,0 +1,2 @@
+# expect: 2:10: an empty literal, which matches nothing: write empty
+rule r = "";

@@ -1,0 +1,2 @@
+# expect: 2:13: this type takes its byte order, as in u32(o); or write u32be or u32le
+rule r = u32;

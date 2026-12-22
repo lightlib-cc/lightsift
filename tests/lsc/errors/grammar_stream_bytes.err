@@ -1,0 +1,6 @@
+tests/lsc/errors/grammar_stream_bytes.lss:3:25: error: bytes, which reads to the end of its region, is in unit u's own region, and protocol p parses it from the stream, where that region's end isn't known
+  unit u limit 9 = { "a"; bytes; };
+                          ^~~~~
+tests/lsc/errors/grammar_stream_bytes.lss:4:14: note: parsed from the stream here: in[n] would give it an end
+  protocol p { let x = u; }
+               ^

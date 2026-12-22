@@ -1,0 +1,6 @@
+tests/lsc/errors/grammar_choice_empty_arm.lss:3:40: error: two arms can start with 'x': arm b with nothing, and what follows through "x"; arm a with "x"
+  unit u limit 9 = { choice { a: "x"; b: empty; }; "x"; };
+                                         ^
+tests/lsc/errors/grammar_choice_empty_arm.lss:3:32: note: the other is here
+  unit u limit 9 = { choice { a: "x"; b: empty; }; "x"; };
+                                 ^

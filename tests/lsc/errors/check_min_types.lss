@@ -1,0 +1,2 @@
+# expect: 2:34: a u64 and an i64 don't mix: convert one with signed() or unsigned()
+rule r = { a: u8; b: i8; let c = min(a, b); };

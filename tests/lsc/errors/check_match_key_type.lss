@@ -1,0 +1,2 @@
+# expect: 2:34: a key is a u64, not a span
+rule r = { t: u8; v: match (t) { "x" => a: u8; }; };

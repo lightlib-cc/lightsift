@@ -1,0 +1,2 @@
+# expect: 2:27: is tests a variant's tag, and this is a u64
+rule r = { a: u8; check a is b; };

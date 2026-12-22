@@ -1,0 +1,32 @@
+value #1 message_header {
+  section: {
+    fields: [
+      {
+        name: "DATE"@0
+        raw: " x\r\n"@5
+        value: "x"@6
+      }
+      {
+        name: "from"@9
+        raw: " y\r\n"@14
+        value: "y"@15
+      }
+    ]
+    ct: {
+      type: "text"
+      subtype: "plain"
+      params: [
+        {
+          attribute: "charset"
+          value: "us-ascii"
+        }
+      ]
+      multipart: false
+      boundary: ""
+    }
+  }
+}
+data @20+4
+signal end_of_message
+release #1 message_header
+done

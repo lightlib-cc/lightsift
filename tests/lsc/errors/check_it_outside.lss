@@ -1,0 +1,2 @@
+# expect: 2:27: it is the element in a where, or the byte in a fold's step
+rule r = { a: u8; let x = it; };

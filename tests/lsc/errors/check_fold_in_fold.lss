@@ -1,0 +1,2 @@
+# expect: 2:50: a query or fold inside a where or a fold's step: each must be linear in its list or span
+rule r = { s: bytes[4]; let x = fold(s, 0, acc + fold(s, 0, acc + it)); };

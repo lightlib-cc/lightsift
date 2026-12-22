@@ -1,0 +1,6 @@
+tests/lsc/errors/grammar_digits_as.lss:3:39: error: a count of digits that can go on, and what follows it, can both start with '0': a digit, and what follows through [0-9]
+  rule r = { x: bytes[4]; let v = x as (dec{1,3} [0-9]); };
+                                        ^
+tests/lsc/errors/grammar_digits_as.lss:3:48: note: what follows can start with it here
+  rule r = { x: bytes[4]; let v = x as (dec{1,3} [0-9]); };
+                                                 ^

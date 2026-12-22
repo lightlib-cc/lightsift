@@ -1,0 +1,6 @@
+tests/lsc/errors/check_bind_twice.lss:3:32: error: x is bound already, in a block that's still open
+  protocol p { let x = u; loop { let x = u; break; } }
+                                 ^
+tests/lsc/errors/check_bind_twice.lss:3:14: note: it's bound here
+  protocol p { let x = u; loop { let x = u; break; } }
+               ^

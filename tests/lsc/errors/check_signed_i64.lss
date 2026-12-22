@@ -1,0 +1,2 @@
+# expect: 2:34: signed() converts a u64, and this is an i64
+rule r = { a: i8; let b = signed(a); };

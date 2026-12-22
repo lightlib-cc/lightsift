@@ -1,0 +1,2 @@
+# expect: 2:16: i"..." is a term; in an expression, compare spans without case with ~=
+const A = s == i"x";

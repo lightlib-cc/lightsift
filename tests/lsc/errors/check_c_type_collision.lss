@@ -1,0 +1,4 @@
+# expect: 4:30: two C types would be named check_c_type_collision_item_list: rename what one of them is named after
+rule item = { x: u8; };
+rule item_list = { y: u8; };
+unit u limit 99 = { all: item*; one: item_list; };

@@ -1,0 +1,2 @@
+# expect: 2:27: a reserved word, which can't be a name (docs/language.md lists them)
+rule r = choice { a: "a"; more: "b"; };

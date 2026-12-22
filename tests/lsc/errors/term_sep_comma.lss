@@ -1,0 +1,2 @@
+# expect: 2:17: expected ',' between sep's element and its separator
+rule r = sep(a b);

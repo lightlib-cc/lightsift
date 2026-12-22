@@ -1,0 +1,2 @@
+# expect: 2:16: expected then after an if's condition
+const A = if a 1 else 2;

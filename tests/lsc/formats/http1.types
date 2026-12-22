@@ -1,0 +1,36 @@
+struct http1_field_line 48 8
+  0 16 ls_bytes name
+  16 16 ls_bytes raw
+  32 16 ls_bytes value
+struct http1_field_line_list 16 8
+  0 8 const http1_field_line *items
+  8 4 uint32_t count
+  12 4 uint32_t _pad
+struct http1_request_head 88 8
+  0 16 ls_bytes method
+  16 16 ls_bytes target
+  32 8 uint64_t minor
+  40 16 http1_field_line_list fields
+  56 8 uint64_t te_count
+  64 8 uint64_t cl_count
+  72 1 bool chunked
+  73 7 uint8_t _pad0[7]
+  80 8 uint64_t content_length
+struct http1_chunk_ext 40 8
+  0 16 ls_bytes name
+  16 1 bool has_value
+  17 7 uint8_t _pad0[7]
+  24 16 ls_bytes value
+struct http1_chunk_ext_list 16 8
+  0 8 const http1_chunk_ext *items
+  8 4 uint32_t count
+  12 4 uint32_t _pad
+struct http1_chunk_line 24 8
+  0 8 uint64_t size
+  8 16 http1_chunk_ext_list ext
+struct http1_trailer_section 16 8
+  0 16 http1_field_line_list fields
+unit request_head http1_request_head
+unit chunk_line http1_chunk_line
+unit crlf void
+unit trailer_section http1_trailer_section

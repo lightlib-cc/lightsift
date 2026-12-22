@@ -1,13 +1,13 @@
-# lightparser
+# lightsift
 
 A general, safe parsing engine. You describe a format as data, in a small
-language called LPS. A compiler checks the description and turns it into
+language called LSS. A compiler checks the description and turns it into
 tables. One small engine runs those tables for every format, and its memory
 safety doesn't depend on the description being right.
 
 Programs get typed values that have already been checked, and never touch
-raw input. lightparser is written in C on
-[lightc](https://github.com/OzkrAC/lightc).
+raw input. lightsift is written in C on
+[lightc](https://github.com/lightlib-cc/lightc).
 
 ## Why
 
@@ -22,16 +22,16 @@ right on its own:
 - deciding what to do when a message arrives in pieces;
 - agreeing with every other parser of the same format.
 
-lightparser puts all of that in one place. A format is described once, and
+lightsift puts all of that in one place. A format is described once, and
 one engine parses every format. The work of being correct, fuzzed and
 bounded is done once for the engine instead of once per parser.
 
-lightparser knows no format. HTTP, TLS, tar, JSON and email are all just
+lightsift knows no format. HTTP, TLS, tar, JSON and email are all just
 descriptions to it.
 
 ## An example
 
-Part of an HTTP/1.1 request head, from [formats/http1.lps](formats/http1.lps):
+Part of an HTTP/1.1 request head, from [formats/http1.lss](formats/http1.lss):
 
 ```
 unit request_head limit 16384 = {
@@ -56,22 +56,22 @@ A program receives values in C types that the compiler generates for the
 format:
 
 ```c
-lp_event event = lp_step(&state);
+ls_event event = ls_step(&state);
 switch (event.kind) {
-case LP_NEED_INPUT: {                      /* read straight into the engine's window */
-    lp_space room = lp_input(&state);
+case LS_NEED_INPUT: {                      /* read straight into the engine's window */
+    ls_space room = ls_input(&state);
     int32_t n = lio_read(stream, room.data, (uint32_t)room.length);
-    if (n == 0) lp_finish_input(&state);
-    else lp_commit(&state, (size_t)n);
+    if (n == 0) ls_finish_input(&state);
+    else ls_commit(&state, (size_t)n);
     break;
 }
-case LP_VALUE:                             /* recognized whole, every check passed */
+case LS_VALUE:                             /* recognized whole, every check passed */
     head = event.value;                    /* const http1_request_head * */
     route(head->target);
     break;
-case LP_DATA:                              /* the body, framed by the format's rules */
+case LS_DATA:                              /* the body, framed by the format's rules */
     ...
-case LP_ERROR:                             /* final: the reason and the offset */
+case LS_ERROR:                             /* final: the reason and the offset */
     ...
 }
 ```
@@ -82,8 +82,7 @@ smuggling attacks work.
 
 ## What the engine guarantees
 
-These hold for every format the verifier accepts, and every input
-([docs/guarantees.md](docs/guarantees.md)):
+These hold for every format the verifier accepts, and every input:
 
 1. **Memory safety.** It reads and writes only the memory it was given.
 2. **Bounded time.** A parse is linear in the input. No input can make it
@@ -130,30 +129,33 @@ They're how the language is tested.
 
 ## Building
 
-lightparser is written in C23 for Linux on x86_64 and aarch64. It's built on
-[lightc](https://github.com/OzkrAC/lightc), a freestanding C runtime with no
+lightsift is written in C23 for Linux on x86_64 and aarch64. It's built on
+[lightc](https://github.com/lightlib-cc/lightc), a freestanding C runtime with no
 libc, which comes in as a git submodule. You need GCC and ninja.
 
 ```sh
-git clone --recurse-submodules https://github.com/OzkrAC/lightparser.git
-cd lightparser
+git clone --recurse-submodules https://github.com/lightlib-cc/lightsift.git
+cd lightsift
 ./configure debug        # or release, tiny, ubsan, hosted
-ninja                    # lightc, lpc, the tests, the header and the examples
-ninja test               # lpc's unit tests and its cases
+ninja                    # lightc, lsc and its tests, and compile the header
+ninja test               # lsc's unit tests, its cases and the format corpora
 ```
 
-Then try lpc on a format:
+Then try lsc on a format:
 
 ```sh
-build/lpc/lpc formats/http1.lps            # check it: silent when it's fine
-build/lpc/lpc --types formats/http1.lps    # the C types of its values
-build/lpc/lpc --tree formats/http1.lps     # the syntax tree
+build/lsc/lsc formats/http1.lss            # check it: silent when it's fine
+build/lsc/lsc --types formats/http1.lss    # the C types of its values
+build/lsc/lsc --tree formats/http1.lss     # the syntax tree
+build/lsc/lsc --report formats/http1.lss   # the bounds of each unit and protocol
+build/lsc/lsc --run formats/json.lss document in.json      # parse a file, print the events
+build/lsc/lsc --counts formats/json.lss document in.json   # how it ended, and what it used
 ```
 
 The `hosted` mode builds with the C library under AddressSanitizer and
 UndefinedBehaviorSanitizer, which needs clang, or GCC with libasan and
-libubsan. `sh ci/headers.sh gcc clang` compiles the headers and examples
-as C23 and C17.
+libubsan. `sh ci/headers.sh gcc clang` compiles the headers as C23 and
+C17.
 
 configure looks for lightc in `LIGHTC=/path` first, then the submodule, then
 `../lightc/`. It needs lightc 0.2.1 or newer.

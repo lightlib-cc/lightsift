@@ -1,0 +1,3 @@
+# Imports a path with a NUL in it, which no file has.
+
+import "a\0b.lss";

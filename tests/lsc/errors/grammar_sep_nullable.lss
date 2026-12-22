@@ -1,0 +1,4 @@
+# expect: 3:10: a list that can be empty, of elements that can match nothing: no element and one empty element would look the same
+# A list that can be empty, of elements that can be empty.
+rule r = sep("a"?, ","){0,4};
+unit u limit 9 = r;

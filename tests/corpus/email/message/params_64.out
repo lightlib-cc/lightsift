@@ -1,0 +1,289 @@
+value #1 message_header {
+  section: {
+    fields: [
+      {
+        name: "Date"@0
+        raw: " Fri, 4 Dec 2026 10:00:00 +0000\r\n"@5
+        value: "Fri, 4 Dec 2026 10:00:00 +0000"@6
+      }
+      {
+        name: "From"@38
+        raw: " a@example.org\r\n"@43
+        value: "a@example.org"@44
+      }
+      {
+        name: "Content-Type"@59
+        raw: " text/plain; p0=v; p1=v; p2=v; p3=v; p4=v; p5=v; p6=v; p7=v; p8=v; p9=v; p10=v; p11=v; p12=v; p13=v; p14=v; p15=v; p16=v; p17=v; p18=v; p19=v; p20=v; p21=v; p22=v; p23=v; p24=v; p25=v; p26=v; p27=v; p28=v; p29=v; p30=v; p31=v; p32=v; p33=v; p34=v; p35=v; p36=v; p37=v; p38=v; p39=v; p40=v; p41=v; p42=v; p43=v; p44=v; p45=v; p46=v; p47=v; p48=v; p49=v; p50=v; p51=v; p52=v; p53=v; p54=v; p55=v; p56=v; p57=v; p58=v; p59=v; p60=v; p61=v; p62=v; p63=v\r\n"@72
+        value: "text/plain; p0=v; p1=v; p2=v; p3=v; p4=v; p5=v; p6=v; p7=v; p8=v; p9=v; p10=v; p11=v; p12=v; p13=v; p14=v; p15=v; p16=v; p17=v; p18=v; p19=v; p20=v; p21=v; p22=v; p23=v; p24=v; p25=v; p26=v; p27=v; p28=v; p29=v; p30=v; p31=v; p32=v; p33=v; p34=v; p35=v; p36=v; p37=v; p38=v; p39=v; p40=v; p41=v; p42=v; p43=v; p44=v; p45=v; p46=v; p47=v; p48=v; p49=v; p50=v; p51=v; p52=v; p53=v; p54=v; p55=v; p56=v; p57=v; p58=v; p59=v; p60=v; p61=v; p62=v; p63=v"@73
+      }
+    ]
+    ct: {
+      type: "text"@73
+      subtype: "plain"@78
+      params: [
+        {
+          attribute: "p0"@85
+          value: "v"@88
+        }
+        {
+          attribute: "p1"@91
+          value: "v"@94
+        }
+        {
+          attribute: "p2"@97
+          value: "v"@100
+        }
+        {
+          attribute: "p3"@103
+          value: "v"@106
+        }
+        {
+          attribute: "p4"@109
+          value: "v"@112
+        }
+        {
+          attribute: "p5"@115
+          value: "v"@118
+        }
+        {
+          attribute: "p6"@121
+          value: "v"@124
+        }
+        {
+          attribute: "p7"@127
+          value: "v"@130
+        }
+        {
+          attribute: "p8"@133
+          value: "v"@136
+        }
+        {
+          attribute: "p9"@139
+          value: "v"@142
+        }
+        {
+          attribute: "p10"@145
+          value: "v"@149
+        }
+        {
+          attribute: "p11"@152
+          value: "v"@156
+        }
+        {
+          attribute: "p12"@159
+          value: "v"@163
+        }
+        {
+          attribute: "p13"@166
+          value: "v"@170
+        }
+        {
+          attribute: "p14"@173
+          value: "v"@177
+        }
+        {
+          attribute: "p15"@180
+          value: "v"@184
+        }
+        {
+          attribute: "p16"@187
+          value: "v"@191
+        }
+        {
+          attribute: "p17"@194
+          value: "v"@198
+        }
+        {
+          attribute: "p18"@201
+          value: "v"@205
+        }
+        {
+          attribute: "p19"@208
+          value: "v"@212
+        }
+        {
+          attribute: "p20"@215
+          value: "v"@219
+        }
+        {
+          attribute: "p21"@222
+          value: "v"@226
+        }
+        {
+          attribute: "p22"@229
+          value: "v"@233
+        }
+        {
+          attribute: "p23"@236
+          value: "v"@240
+        }
+        {
+          attribute: "p24"@243
+          value: "v"@247
+        }
+        {
+          attribute: "p25"@250
+          value: "v"@254
+        }
+        {
+          attribute: "p26"@257
+          value: "v"@261
+        }
+        {
+          attribute: "p27"@264
+          value: "v"@268
+        }
+        {
+          attribute: "p28"@271
+          value: "v"@275
+        }
+        {
+          attribute: "p29"@278
+          value: "v"@282
+        }
+        {
+          attribute: "p30"@285
+          value: "v"@289
+        }
+        {
+          attribute: "p31"@292
+          value: "v"@296
+        }
+        {
+          attribute: "p32"@299
+          value: "v"@303
+        }
+        {
+          attribute: "p33"@306
+          value: "v"@310
+        }
+        {
+          attribute: "p34"@313
+          value: "v"@317
+        }
+        {
+          attribute: "p35"@320
+          value: "v"@324
+        }
+        {
+          attribute: "p36"@327
+          value: "v"@331
+        }
+        {
+          attribute: "p37"@334
+          value: "v"@338
+        }
+        {
+          attribute: "p38"@341
+          value: "v"@345
+        }
+        {
+          attribute: "p39"@348
+          value: "v"@352
+        }
+        {
+          attribute: "p40"@355
+          value: "v"@359
+        }
+        {
+          attribute: "p41"@362
+          value: "v"@366
+        }
+        {
+          attribute: "p42"@369
+          value: "v"@373
+        }
+        {
+          attribute: "p43"@376
+          value: "v"@380
+        }
+        {
+          attribute: "p44"@383
+          value: "v"@387
+        }
+        {
+          attribute: "p45"@390
+          value: "v"@394
+        }
+        {
+          attribute: "p46"@397
+          value: "v"@401
+        }
+        {
+          attribute: "p47"@404
+          value: "v"@408
+        }
+        {
+          attribute: "p48"@411
+          value: "v"@415
+        }
+        {
+          attribute: "p49"@418
+          value: "v"@422
+        }
+        {
+          attribute: "p50"@425
+          value: "v"@429
+        }
+        {
+          attribute: "p51"@432
+          value: "v"@436
+        }
+        {
+          attribute: "p52"@439
+          value: "v"@443
+        }
+        {
+          attribute: "p53"@446
+          value: "v"@450
+        }
+        {
+          attribute: "p54"@453
+          value: "v"@457
+        }
+        {
+          attribute: "p55"@460
+          value: "v"@464
+        }
+        {
+          attribute: "p56"@467
+          value: "v"@471
+        }
+        {
+          attribute: "p57"@474
+          value: "v"@478
+        }
+        {
+          attribute: "p58"@481
+          value: "v"@485
+        }
+        {
+          attribute: "p59"@488
+          value: "v"@492
+        }
+        {
+          attribute: "p60"@495
+          value: "v"@499
+        }
+        {
+          attribute: "p61"@502
+          value: "v"@506
+        }
+        {
+          attribute: "p62"@509
+          value: "v"@513
+        }
+        {
+          attribute: "p63"@516
+          value: "v"@520
+        }
+      ]
+      multipart: false
+      boundary: ""
+    }
+  }
+}
+data @525+4
+signal end_of_message
+release #1 message_header
+done

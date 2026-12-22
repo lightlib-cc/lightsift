@@ -1,0 +1,3 @@
+# expect: 3:10: c is a class, which takes no arguments
+class c = [a];
+rule r = c(1);

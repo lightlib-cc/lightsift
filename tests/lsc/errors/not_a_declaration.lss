@@ -1,0 +1,2 @@
+# expect: 2:1: expected a declaration: import, const, enum, class, rule, unit or protocol
+struct s = u8;

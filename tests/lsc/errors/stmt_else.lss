@@ -1,0 +1,4 @@
+# expect: 3:19: expected a block or if after else
+protocol p {
+  if (a) { } else break;
+}

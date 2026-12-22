@@ -1,0 +1,3 @@
+# expect: 3:19: left is the bytes left in a term's region: it's not in a protocol
+unit u limit 1 = "x";
+protocol p { data(left); }

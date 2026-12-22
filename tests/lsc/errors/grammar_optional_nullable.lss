@@ -1,0 +1,4 @@
+# expect: 3:16: an optional term that can itself match nothing: whether it's there would be ambiguous
+# An optional of something that can be nothing.
+rule r = ("a"?)?;
+unit u limit 9 = r;

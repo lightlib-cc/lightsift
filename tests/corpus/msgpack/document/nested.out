@@ -1,0 +1,53 @@
+value #1 document fixmap {
+  b: "\x82"@0
+  entries: [
+    {
+      key: fixstr {
+        b: "\xa1"@1
+        text: "a"@2
+      }
+      value: fixarray {
+        b: "\x93"@3
+        items: [
+          positive_fixint {
+            b: "\x01"@4
+            value: 1
+          }
+          fixarray {
+            b: "\x92"@5
+            items: [
+              nil
+              true_value
+            ]
+          }
+          fixmap {
+            b: "\x81"@8
+            entries: [
+              {
+                key: fixstr {
+                  b: "\xa1"@9
+                  text: "b"@10
+                }
+                value: fixstr {
+                  b: "\xa0"@11
+                  text: ""@12
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+    {
+      key: fixstr {
+        b: "\xa1"@12
+        text: "c"@13
+      }
+      value: map16 {
+        n: 0
+        entries: []
+      }
+    }
+  ]
+}
+done

@@ -1,0 +1,2 @@
+# expect: 2:11: a reserved word where an expression should be
+const A = then;

@@ -1,0 +1,39 @@
+value #2 pax_records {
+  records: [
+    {
+      reclen: 210
+      keyword: "path"@516
+      value: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"@521
+    }
+    {
+      reclen: 22
+      keyword: "mtime"@725
+      value: "1700000000.5"@731
+    }
+  ]
+  has_size: false
+  size: 0
+}
+value #3 block header {
+  name: "a.txt"@1024
+  mode: 420
+  uid: 0
+  gid: 0
+  size: 3
+  mtime: 1767259648
+  chksum_raw: "007307\x00 "@1172
+  typeflag: 48
+  linkname: ""@1181
+  uname: "u"@1289
+  gname: "g"@1321
+  devmajor: none
+  devminor: none
+  prefix: ""@1369
+  chksum: 3783
+  byte_sum: 3864
+}
+data @1536+3
+release #3 block
+release #2 pax_records
+signal end_of_entry
+done

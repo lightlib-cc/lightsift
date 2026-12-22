@@ -1,0 +1,2 @@
+# expect: 2:12: a char literal holds one ASCII byte: write others as '\xHH'
+const A = 'é';

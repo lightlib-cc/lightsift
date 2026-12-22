@@ -1,0 +1,4 @@
+# expect: 3:35: left, the bytes left in its region, is in unit u's own region, and protocol p parses it from the stream, where that region's end isn't known
+# left in a unit read from the stream.
+unit u limit 9 = { n: u8; let k = left; };
+protocol p { let x = u; }

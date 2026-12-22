@@ -1,0 +1,2 @@
+# expect: 2:47: every argument of crc but the span is a constant
+rule r = { s: bytes[2]; w: u8; let c = crc(s, w, 1, 0, true, true, 0); };

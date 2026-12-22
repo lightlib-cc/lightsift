@@ -1,0 +1,4 @@
+# expect: 4:22: a loop that can go round without consuming a byte: every pass must parse a unit that consumes at least one, and data, skip until and run can consume none
+# A loop that consumes on one branch only.
+unit w limit 9 = "a";
+protocol p(k: u64) { loop { if (k == 1) { skip w; } } }

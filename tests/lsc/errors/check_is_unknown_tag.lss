@@ -1,0 +1,3 @@
+# expect: 3:26: no tag c in this variant
+rule v = choice { a: "a"; b: "b"; };
+rule r = { x: v; check x is c; };

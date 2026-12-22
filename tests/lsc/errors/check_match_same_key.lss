@@ -1,0 +1,2 @@
+# expect: 2:52: two arms with the same key
+rule r = { t: u8; v: match (t) { 1, 2 => a: u8; 3, 1 => b: u16be; }; };

@@ -1,0 +1,20 @@
+value #1 block header {
+  name: "a.txt"@0
+  mode: 420
+  uid: 0
+  gid: 0
+  size: 100
+  mtime: 1767259648
+  chksum_raw: "007315\x00 "@148
+  typeflag: 48
+  linkname: ""@157
+  uname: "u"@265
+  gname: "g"@297
+  devmajor: none
+  devminor: none
+  prefix: ""@345
+  chksum: 3789
+  byte_sum: 3869
+}
+data @512+50
+error TRUNCATED @562

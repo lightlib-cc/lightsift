@@ -1,0 +1,6 @@
+tests/lsc/errors/grammar_alt_icase.lss:3:18: error: after "Ab", two alternatives can both end there: at most one can
+  rule r = i"ab" | "Ab";
+                   ^
+tests/lsc/errors/grammar_alt_icase.lss:3:10: note: the other is here
+  rule r = i"ab" | "Ab";
+           ^

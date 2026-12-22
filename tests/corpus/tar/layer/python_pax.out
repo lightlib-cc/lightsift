@@ -1,0 +1,34 @@
+value #2 pax_records {
+  records: [
+    {
+      reclen: 14
+      keyword: "comment"@515
+      value: "hi"@523
+    }
+  ]
+  has_size: false
+  size: 0
+}
+value #3 block header {
+  name: "c.txt"@1024
+  mode: 420
+  uid: 0
+  gid: 0
+  size: 3
+  mtime: 1700000000
+  chksum_raw: "007317\x00 "@1172
+  typeflag: 48
+  linkname: ""@1181
+  uname: "u"@1289
+  gname: "g"@1321
+  devmajor: none
+  devminor: none
+  prefix: ""@1369
+  chksum: 3791
+  byte_sum: 3873
+}
+data @1536+3
+release #3 block
+release #2 pax_records
+signal end_of_entry
+done

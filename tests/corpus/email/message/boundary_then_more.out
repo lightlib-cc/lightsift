@@ -1,0 +1,56 @@
+value #1 message_header {
+  section: {
+    fields: [
+      {
+        name: "Date"@0
+        raw: " Fri, 4 Dec 2026 10:00:00 +0000\r\n"@5
+        value: "Fri, 4 Dec 2026 10:00:00 +0000"@6
+      }
+      {
+        name: "From"@38
+        raw: " a@example.org\r\n"@43
+        value: "a@example.org"@44
+      }
+      {
+        name: "MIME-Version"@59
+        raw: " 1.0\r\n"@72
+        value: "1.0"@73
+      }
+      {
+        name: "Content-Type"@78
+        raw: " multipart/mixed; boundary=b1\r\n"@91
+        value: "multipart/mixed; boundary=b1"@92
+      }
+    ]
+    ct: {
+      type: "multipart"@92
+      subtype: "mixed"@102
+      params: [
+        {
+          attribute: "boundary"@109
+          value: "b1"@118
+        }
+      ]
+      multipart: true
+      boundary: "b1"@118
+    }
+  }
+}
+value #2 part_header {
+  fields: []
+  ct: {
+    type: "text"
+    subtype: "plain"
+    params: [
+      {
+        attribute: "charset"
+        value: "us-ascii"
+      }
+    ]
+    multipart: false
+    boundary: ""
+  }
+}
+data @132+3
+signal end_of_part
+error MISMATCH @141 unit delimiter

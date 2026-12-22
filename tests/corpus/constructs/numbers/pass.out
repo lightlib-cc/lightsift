@@ -1,0 +1,17 @@
+value #1 numbers {
+  a: 1000000
+  b: 7
+  c: 53
+  quotient: 142857
+  remainder: 1
+  up: 112
+  down: 125000
+  wide: 1099511627776000000
+  low: 7
+  high: 1000000
+  s: 900000
+  back: 900000
+  negated: -900000
+  digit: true
+}
+done

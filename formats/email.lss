@@ -1,0 +1,175 @@
+# Internet messages (RFC 5322, with UTF-8 headers by RFC 6532) and their MIME
+# bodies (RFC 2045, RFC 2046), as an .eml file holds them. A mail server's
+# message after SMTP's DATA is the same, once its dot-stuffing is undone.
+#
+# Email is here to keep lightsift general. It has three things the other
+# formats don't:
+#   - Header lines fold: a line that starts with a space or a tab continues
+#     the field above it.
+#   - A multipart body is framed by a boundary that the message declares in its
+#     own Content-Type: a delimiter known only at run time.
+#   - Multiparts nest, each part of one able to hold another, with its own
+#     boundary.
+#
+# STRICT. Email has a history of sender spoofing through parsers that
+# disagree ("Composition Kills", USENIX Security 2020): two From fields, or
+# fields that one reader names or folds differently from another. So:
+#   - Lines end in CRLF. A bare LF or CR is refused.
+#   - Nothing comes between a field's name and its colon (obs-field's form).
+#   - The fields RFC 5322 §3.6 allows once appear at most once, and Date and
+#     From exactly once.
+#   - Header text is ASCII or UTF-8 (RFC 6532), and it is checked.
+#   - No comments or quoted pairs in a Content-Type, and no whitespace
+#     around '/' or '='.
+#   - A boundary is 1 to 70 of RFC 2046's characters, not ending in a space,
+#     and no part holds a line that starts with "--" and the boundary.
+#
+# What stays with the program, because it makes new bytes: unfolding a value
+# (dropping each CRLF before a space or tab), decoding RFC 2047's encoded
+# words, and decoding a part's base64 or quoted-printable body. Those are leaf
+# decoders, run on spans and data this format has accepted.
+
+import "lib/utf8.lss";
+
+const MAX_HEADER = 2^16;     # a header section, in bytes
+const MAX_FIELDS = 512;
+const MAX_LINE   = 998;      # RFC 5322 §2.1.1, CRLF excluded
+const MAX_DEPTH  = 8;        # multiparts inside multiparts
+const MAX_PARAMS = 64;       # a Content-Type's parameters
+
+class ftext = [\x21-\x39\x3b-\x7e];              # a field name: printable ASCII but ':'
+class token = [!#$%&'*+\-.0-9A-Z^_`a-z{|}~];     # RFC 2045 §5.1: no space, control or tspecial
+class bchar = [0-9A-Za-z'()+_,\-./:=? ];         # RFC 2046 §5.1.1
+class qtext = [\t \x21\x23-\x5b\x5d-\x7e];       # a quoted string's text, without quoted pairs
+
+# --- Fields ------------------------------------------------------------------
+
+rule text_char = [\t \x21-\x7e] | utf8;
+rule line      = text_char{0,MAX_LINE} "\r\n";
+rule fold      = [ \t] text_char{0,MAX_LINE - 1} "\r\n";   # a continuation line
+
+rule field = {
+  name: ftext{1,256};
+  ":";                                     # STRICT: "From :" is refused
+  raw:  span(line fold*);                  # every line of the field, folds and all
+  let value = ltrim(rtrim(raw, [\r\n \t]), [ \t]);   # without the last CRLF or outer whitespace
+};
+
+# A header section, a message's or a part's, and what it says about the body.
+rule section = {
+  fields: field{0,MAX_FIELDS};
+  "\r\n";                                  # the empty line that ends it
+  check one_content_type: count(fields where name ~= "content-type") <= 1;
+  check one_encoding:     count(fields where name ~= "content-transfer-encoding") <= 1;
+  let ct = (if any(fields where name ~= "content-type")
+            then find(fields where name ~= "content-type").value
+            else "text/plain; charset=us-ascii") as content_type;   # RFC 2045 §5.2's default
+  check multipart_not_encoded:                                       # RFC 2045 §6.4
+    not ct.multipart or not any(fields where name ~= "content-transfer-encoding"
+                                and not (value ~= "7bit" or value ~= "8bit" or value ~= "binary"));
+};
+
+rule content_type = {
+  cfws;
+  type:    token{1,127};
+  "/";
+  subtype: token{1,127};
+  cfws;
+  params:  param{0,MAX_PARAMS};          # STRICT: more is refused
+  check one_each: iunique(params, attribute);
+  let multipart = type ~= "multipart";
+  check has_boundary: not multipart or any(params where attribute ~= "boundary");
+  let boundary = if multipart
+                 then find(params where attribute ~= "boundary").value as bchar{1,70}
+                 else "";
+  check boundary_end: not multipart or boundary[length(boundary) - 1] != ' ';
+};
+
+rule cfws = ([ \t] | "\r\n" [ \t])*;     # folding whitespace; STRICT: no comments
+
+rule param = {
+  ";";
+  cfws;
+  attribute: token{1,127};
+  "=";
+  value:     param_value;
+  cfws;
+};
+
+rule param_value = span(token{1,MAX_LINE}) | "\"" span(qtext{0,MAX_LINE}) "\"";
+
+# --- Units -------------------------------------------------------------------
+
+unit message_header limit MAX_HEADER = {
+  section: section;
+  check one_date:        count(section.fields where name ~= "date") == 1;
+  check one_from:        count(section.fields where name ~= "from") == 1;
+  check one_sender:      count(section.fields where name ~= "sender") <= 1;
+  check one_reply_to:    count(section.fields where name ~= "reply-to") <= 1;
+  check one_to:          count(section.fields where name ~= "to") <= 1;
+  check one_cc:          count(section.fields where name ~= "cc") <= 1;
+  check one_bcc:         count(section.fields where name ~= "bcc") <= 1;
+  check one_message_id:  count(section.fields where name ~= "message-id") <= 1;
+  check one_in_reply_to: count(section.fields where name ~= "in-reply-to") <= 1;
+  check one_references:  count(section.fields where name ~= "references") <= 1;
+  check one_subject:     count(section.fields where name ~= "subject") <= 1;
+  check one_mime:        count(section.fields where name ~= "mime-version") <= 1;
+  check mime_for_multipart: not section.ct.multipart
+                            or any(section.fields where name ~= "mime-version");
+};
+
+unit part_header limit MAX_HEADER = section;
+
+# "--" and the boundary, before the first part.
+unit open_delimiter(boundary: span) limit 256 = {
+  "--";
+  bytes[length(boundary)];
+  [ \t]*;                                  # transport padding, which receivers ignore (RFC 2046 §5.1.1)
+  "\r\n";
+};
+
+# CRLF, "--" and the boundary after a part, and "--" more after the last one.
+# The padding after the last one goes with the epilogue: a unit read from the
+# stream ends without looking past its last byte, and both are ignored.
+unit delimiter(boundary: span) limit 256 = {
+  "\r\n--";
+  bytes[length(boundary)];                 # `until` stopped exactly here, so these are the boundary
+  kind: choice {                           # STRICT: "--boundaryX" is not a delimiter, and not content either
+    close: "--";
+    open: skip([ \t]*) "\r\n";            # transport padding, which receivers ignore
+  };
+  let close = kind is close;
+};
+
+# --- Protocols ---------------------------------------------------------------
+
+protocol message {
+  let head = message_header;
+  deliver head;
+  if (head.section.ct.multipart) {
+    run multipart(head.section.ct.boundary);
+  } else {
+    data_to_end;
+  }
+  signal end_of_message;
+}
+
+# A multipart body. A part that is itself a multipart runs this protocol again,
+# in a region that ends where this one's next delimiter starts.
+protocol multipart(boundary: span) depth MAX_DEPTH {
+  skip until("--", boundary);              # the preamble, which RFC 2046 says to ignore
+  skip open_delimiter(boundary);
+  loop {
+    let part = part_header;
+    deliver part;
+    if (part.ct.multipart) {
+      run multipart(part.ct.boundary) until("\r\n--", boundary);
+    } else {
+      data until("\r\n--", boundary);
+    }
+    signal end_of_part;
+    let next = delimiter(boundary);
+    if (next.close) { break; }
+  }
+  skip_to_end;                             # the epilogue, ignored too
+}

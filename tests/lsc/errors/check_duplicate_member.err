@@ -1,0 +1,6 @@
+tests/lsc/errors/check_duplicate_member.lss:2:22: error: a second member named a
+  enum e : u8 { a = 1; a = 2; }
+                       ^
+tests/lsc/errors/check_duplicate_member.lss:2:15: note: the first is here
+  enum e : u8 { a = 1; a = 2; }
+                ^

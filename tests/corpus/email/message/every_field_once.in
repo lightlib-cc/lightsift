@@ -1,0 +1,18 @@
+Date: Fri, 4 Dec 2026 10:00:00 +0000
+From: a@example.org
+Sender: s@x
+Reply-To: r@x
+To: t@x
+Cc: c@x
+Bcc: b@x
+Message-ID: <1@x>
+In-Reply-To: <0@x>
+References: <0@x>
+Subject: s
+MIME-Version: 1.0
+Comments: one
+Comments: two
+X-Other: 1
+X-Other: 2
+
+hi

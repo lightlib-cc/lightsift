@@ -1,0 +1,11 @@
+# Decisions: an alternation told apart after shared bytes, a choice, and
+# matches on an integer and on a span, with and without a default.
+unit decide limit 64 = {
+  w: span("ab" | "abc" | "b");
+  ";";
+  c: choice { one: "1" u8; two: "2" u16be; zero: "0"; };
+  k: u8;
+  m: match (k) { 1, 3 => odd: u8; 2 => even: u16be; _ => other: empty; };
+  s: bytes[2];
+  t: match (s) { "hi" => hello: u8; "yo" => yo: empty; };
+};

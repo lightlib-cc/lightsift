@@ -1,0 +1,43 @@
+value #1 block header {
+  name: "a.txt"@0
+  mode: 420
+  uid: 0
+  gid: 0
+  size: 3
+  mtime: 1767259648
+  chksum_raw: "007227\x00 "@148
+  typeflag: 0
+  linkname: ""@157
+  uname: "u"@265
+  gname: "g"@297
+  devmajor: none
+  devminor: none
+  prefix: ""@345
+  chksum: 3735
+  byte_sum: 3817
+}
+data @512+3
+signal end_of_entry
+release #1 block
+value #2 block header {
+  name: "a.txt"@1024
+  mode: 420
+  uid: 0
+  gid: 0
+  size: 2
+  mtime: 1767259648
+  chksum_raw: "007315\x00 "@1172
+  typeflag: 55
+  linkname: ""@1181
+  uname: "u"@1289
+  gname: "g"@1321
+  devmajor: none
+  devminor: none
+  prefix: ""@1369
+  chksum: 3789
+  byte_sum: 3869
+}
+data @1536+2
+signal end_of_entry
+release #2 block
+done

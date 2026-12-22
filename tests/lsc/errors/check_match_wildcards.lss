@@ -1,0 +1,2 @@
+# expect: 2:46: a second _ arm
+rule r = { t: u8; v: match (t) { _ => a: u8; _ => b: u16be; }; };

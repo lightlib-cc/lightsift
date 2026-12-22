@@ -1,0 +1,4 @@
+# expect: 3:10: a list whose element and separator together can consume nothing: every pass must consume at least one byte, or it could go round forever
+# A list whose element and separator can both be empty.
+rule r = sep("a"?, empty){2,4};
+unit u limit 9 = r;

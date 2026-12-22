@@ -1,0 +1,3 @@
+# expect: 3:19: a second check named small in this format
+rule r = { a: u8; check small: a < 9; };
+rule s = { b: u8; check small: b < 9; };

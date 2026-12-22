@@ -1,0 +1,176 @@
+value #1 message_header {
+  section: {
+    fields: [
+      {
+        name: "From"@0
+        raw: " a@example.org\r\n"@5
+        value: "a@example.org"@6
+      }
+      {
+        name: "To"@21
+        raw: " b@example.org\r\n"@24
+        value: "b@example.org"@25
+      }
+      {
+        name: "Date"@40
+        raw: " Fri, 04 Dec 2026 10:00:00 +0000\r\n"@45
+        value: "Fri, 04 Dec 2026 10:00:00 +0000"@46
+      }
+      {
+        name: "Subject"@79
+        raw: " hi\r\n"@87
+        value: "hi"@88
+      }
+      {
+        name: "Message-ID"@92
+        raw: " <1@example.org>\r\n"@103
+        value: "<1@example.org>"@104
+      }
+      {
+        name: "MIME-Version"@121
+        raw: " 1.0\r\n"@134
+        value: "1.0"@135
+      }
+      {
+        name: "Content-Type"@140
+        raw: " multipart/mixed; boundary=\"===============5979479310129288670==\"\r\n"@153
+        value: "multipart/mixed; boundary=\"===============5979479310129288670==\""@154
+      }
+    ]
+    ct: {
+      type: "multipart"@154
+      subtype: "mixed"@164
+      params: [
+        {
+          attribute: "boundary"@171
+          value: "===============5979479310129288670=="@181
+        }
+      ]
+      multipart: true
+      boundary: "===============5979479310129288670=="@181
+    }
+  }
+}
+value #2 part_header {
+  fields: [
+    {
+      name: "Content-Type"@262
+      raw: " multipart/alternative;\r\n boundary=\"===============9177685008314755018==\"\r\n"@275
+      value: "multipart/alternative;\r\n boundary=\"===============9177685008314755018==\""@276
+    }
+  ]
+  ct: {
+    type: "multipart"@276
+    subtype: "alternative"@286
+    params: [
+      {
+        attribute: "boundary"@301
+        value: "===============9177685008314755018=="@311
+      }
+    ]
+    multipart: true
+    boundary: "===============9177685008314755018=="@311
+  }
+}
+value #3 part_header {
+  fields: [
+    {
+      name: "Content-Type"@392
+      raw: " text/plain; charset=\"utf-8\"\r\n"@405
+      value: "text/plain; charset=\"utf-8\""@406
+    }
+    {
+      name: "Content-Transfer-Encoding"@435
+      raw: " 7bit\r\n"@461
+      value: "7bit"@462
+    }
+  ]
+  ct: {
+    type: "text"@406
+    subtype: "plain"@411
+    params: [
+      {
+        attribute: "charset"@418
+        value: "utf-8"@427
+      }
+    ]
+    multipart: false
+    boundary: ""
+  }
+}
+data @470+12
+signal end_of_part
+release #3 part_header
+value #5 part_header {
+  fields: [
+    {
+      name: "Content-Type"@524
+      raw: " text/html; charset=\"utf-8\"\r\n"@537
+      value: "text/html; charset=\"utf-8\""@538
+    }
+    {
+      name: "Content-Transfer-Encoding"@566
+      raw: " 7bit\r\n"@592
+      value: "7bit"@593
+    }
+    {
+      name: "MIME-Version"@599
+      raw: " 1.0\r\n"@612
+      value: "1.0"@613
+    }
+  ]
+  ct: {
+    type: "text"@538
+    subtype: "html"@543
+    params: [
+      {
+        attribute: "charset"@549
+        value: "utf-8"@558
+      }
+    ]
+    multipart: false
+    boundary: ""
+  }
+}
+data @620+18
+signal end_of_part
+release #5 part_header
+signal end_of_part
+release #2 part_header
+value #8 part_header {
+  fields: [
+    {
+      name: "Content-Type"@724
+      raw: " application/octet-stream\r\n"@737
+      value: "application/octet-stream"@738
+    }
+    {
+      name: "Content-Transfer-Encoding"@764
+      raw: " base64\r\n"@790
+      value: "base64"@791
+    }
+    {
+      name: "Content-Disposition"@799
+      raw: " attachment; filename=\"x.bin\"\r\n"@819
+      value: "attachment; filename=\"x.bin\""@820
+    }
+    {
+      name: "MIME-Version"@850
+      raw: " 1.0\r\n"@863
+      value: "1.0"@864
+    }
+  ]
+  ct: {
+    type: "application"@738
+    subtype: "octet-stream"@750
+    params: []
+    multipart: false
+    boundary: ""
+  }
+}
+data @871+14
+signal end_of_part
+release #8 part_header
+signal end_of_message
+release #1 message_header
+done

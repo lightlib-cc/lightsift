@@ -1,0 +1,3 @@
+# expect: 3:36: iunique's key is a span
+rule p = { a: u8; };
+rule r = { l: p*; check iunique(l, a); };

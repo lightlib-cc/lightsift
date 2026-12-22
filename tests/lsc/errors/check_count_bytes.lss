@@ -1,0 +1,2 @@
+# expect: 2:16: a count of bytes is a u64, not a span
+rule r = bytes["x"];

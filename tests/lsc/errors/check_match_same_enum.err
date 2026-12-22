@@ -1,0 +1,6 @@
+tests/lsc/errors/check_match_same_enum.lss:3:49: error: two arms with the same key
+  rule r = { t: u8; v: match (t) { e.x => a: u8; e.y => b: u16be; }; };
+                                                  ^
+tests/lsc/errors/check_match_same_enum.lss:3:35: note: the other is here
+  rule r = { t: u8; v: match (t) { e.x => a: u8; e.y => b: u16be; }; };
+                                    ^

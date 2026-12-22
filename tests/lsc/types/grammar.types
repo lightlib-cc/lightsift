@@ -1,0 +1,67 @@
+struct grammar_value_list 16 8
+  0 8 const grammar_value *items
+  8 4 uint32_t count
+  12 4 uint32_t _pad
+struct grammar_value_pair 16 8
+  0 8 const grammar_value *first
+  8 8 const grammar_value *second
+struct grammar_value 24 8
+  0 4 uint32_t tag
+  4 4 uint8_t _pad0[4]
+  8 16 union
+  . 8 16 grammar_value_list list
+  . 8 16 grammar_value_pair pair
+  . - - leaf
+struct grammar_map 24 8
+  0 1 uint8_t n
+  1 7 uint8_t _pad0[7]
+  8 16 grammar_value_list entries
+struct grammar_exact 48 8
+  0 8 uint64_t a
+  8 8 uint64_t b
+  16 16 ls_bytes c
+  32 16 ls_bytes d
+struct grammar_ends_rest 16 8
+  0 1 uint8_t n
+  1 7 uint8_t _pad0[7]
+  8 8 uint64_t after
+struct grammar_ends 56 8
+  0 16 ls_bytes name
+  16 1 bool bang
+  17 7 uint8_t _pad0[7]
+  24 16 ls_bytes text
+  40 16 grammar_ends_rest rest
+struct grammar_sign 4 4
+  0 4 uint32_t tag
+  . - - minus
+  . - - plus
+  . - - none
+struct grammar_number 16 8
+  0 4 grammar_sign sign
+  4 4 uint8_t _pad0[4]
+  8 8 uint64_t digits
+struct grammar_number_list 16 8
+  0 8 const grammar_number *items
+  8 4 uint32_t count
+  12 4 uint32_t _pad
+struct grammar_numbers 16 8
+  0 16 grammar_number_list list
+struct grammar_pair 32 8
+  0 16 ls_bytes key
+  16 16 ls_bytes value
+struct grammar_parsed 24 8
+  0 16 ls_bytes raw
+  16 8 uint64_t value
+struct grammar_line 16 8
+  0 16 ls_bytes text
+unit word_unit ls_bytes
+unit value_unit grammar_value
+unit map_unit grammar_map
+unit exact_unit grammar_exact
+unit ends_unit grammar_ends
+unit numbers_unit grammar_numbers
+unit pair_unit grammar_pair
+unit parsed_unit grammar_parsed
+unit line grammar_line
+unit body ls_bytes
+unit maybe bool

@@ -1,0 +1,4 @@
+# expect: 3:17: a repetition's element and what follows it can both start with 'x': the element through [a-z], and what follows through "x"
+# A repetition and what follows it.
+rule r = { [a-z]*; "x"; };
+unit u limit 9 = r;
