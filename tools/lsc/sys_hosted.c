@@ -74,6 +74,22 @@ bool lsc_sys_write(int fd, const void *bytes, size_t length) {
     return true;
 }
 
+bool lsc_sys_write_file(const char *path, const void *bytes, size_t length, const char **why) {
+    FILE *f = fopen(path, "wb");
+    if (f == NULL) {
+        *why = strerror(errno);
+        return false;
+    }
+    bool ok = fwrite(bytes, 1, length, f) == length;
+    if (fclose(f) != 0) {
+        ok = false;
+    }
+    if (!ok) {
+        *why = "a write failed";
+    }
+    return ok;
+}
+
 void *lsc_sys_memory(size_t size) {
     void *p = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     return p == MAP_FAILED ? NULL : p;

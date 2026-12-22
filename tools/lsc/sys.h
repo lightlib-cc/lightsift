@@ -25,6 +25,10 @@ bool lsc_sys_write(int fd, const void *bytes, size_t length);
 /* `size` bytes of zeroed memory, valid until the process exits, or NULL. */
 void *lsc_sys_memory(size_t size);
 
+/* Write the file at `path`, whole, replacing it: false, with why, if it
+ * can't be. */
+bool lsc_sys_write_file(const char *path, const void *bytes, size_t length, const char **why);
+
 /* lsc's command line: main.c. */
 int lsc_main(int argc, char **argv);
 

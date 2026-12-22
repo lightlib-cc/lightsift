@@ -36,6 +36,15 @@ bool lsc_sys_write(int fd, const void *bytes, size_t length) {
     return true;
 }
 
+bool lsc_sys_write_file(const char *path, const void *bytes, size_t length, const char **why) {
+    lc_result r = lc_file_write_all(path, bytes, length);
+    if (lc_is_err(r)) {
+        *why = lc_error_name(r.error);
+        return false;
+    }
+    return true;
+}
+
 void *lsc_sys_memory(size_t size) {
     /* An arena is one mapping, so pages lsc never touches cost nothing. */
     lc_arena arena = lc_arena_create(size);

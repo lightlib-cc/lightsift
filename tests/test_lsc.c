@@ -1331,6 +1331,263 @@ void test_source_too_big(void) {
     TEST_ASSERT_EQ(memory.used, (size_t)0);
 }
 
+/* --- The compiled format (ROADMAP 2.1) ---------------------------------------- */
+
+/* A format checked, bounded and lowered with `memory_size` bytes from the
+ * start of the block: lsc_lower's bytes, or false with its error. */
+static bool lowered_sized(const uint8_t *text, size_t length, const char *name, size_t memory_size,
+                          lsc_program *program, lsc_compiled *compiled, lsc_error *error) {
+    uint8_t *lib;
+    size_t lib_length, used;
+    if (!read_format("formats/lib/utf8.lss", &lib, &lib_length)) return false;
+    bool ok = check_sized(text, length, lib, lib_length, name, BLOCK_SIZE / 2, program, error, &used) == CHECKED;
+    lc_heap_free(lib);
+    if (!ok) return false;
+    lsc_memory memory = { block, BLOCK_SIZE / 2, used };
+    if (!lsc_bound(program, &memory, error)) return false;
+    memory.size = memory.used + memory_size;
+    return lsc_lower(program, &memory, compiled, error);
+}
+
+static bool lowered_format(const char *path, lsc_program *program, lsc_compiled *compiled) {
+    uint8_t *text;
+    size_t length;
+    lsc_error error;
+    if (!read_format(path, &text, &length)) return false;
+    return lowered_sized(text, length, name_of(path), BLOCK_SIZE / 4, program, compiled, &error);
+}
+
+static uint64_t le_bytes(const uint8_t *p, int n) {
+    uint64_t v = 0;
+    for (int i = n - 1; i >= 0; i--) v = v << 8 | p[i];
+    return v;
+}
+
+/* The compiled format's header and sections are as docs/vm.md lays them
+ * out, and its layout id is the one tests/http1.h, the header lsc writes,
+ * carries. */
+void test_lower_http1(void) {
+    lsc_program program;
+    lsc_compiled compiled;
+    TEST_REQUIRE(lowered_format("formats/http1.lss", &program, &compiled));
+    TEST_ASSERT_EQ(compiled.layout_id, (uint64_t)HTTP1_LAYOUT_ID);
+    TEST_ASSERT_EQ(lsc_layout_id(&program), (uint64_t)HTTP1_LAYOUT_ID);
+    const uint8_t *b = compiled.bytes;
+    TEST_REQUIRE(compiled.size >= 32 + 12 * 16);
+    TEST_ASSERT(b[0] == 'L' && b[1] == 'S' && b[2] == 'F' && b[3] == 1);
+    TEST_ASSERT_EQ(le_bytes(b + 4, 2), 1u);
+    TEST_ASSERT_EQ(le_bytes(b + 8, 4), (uint64_t)compiled.size);
+    TEST_ASSERT_EQ(le_bytes(b + 12, 4), 12u);
+    TEST_ASSERT_EQ(le_bytes(b + 16, 8), (uint64_t)HTTP1_LAYOUT_ID);
+    TEST_ASSERT_EQ(compiled.size % 4, 0u);
+    uint64_t end = 32 + 12 * 16;
+    for (uint32_t s = 0; s < 12; s++) {
+        const uint8_t *e = b + 32 + 16 * s;
+        TEST_ASSERT_EQ(le_bytes(e, 4), (uint64_t)s + 1);
+        TEST_ASSERT_EQ(le_bytes(e + 4, 4) % 4, 0u);
+        TEST_ASSERT(le_bytes(e + 4, 4) >= end);              /* in order, apart */
+        end = le_bytes(e + 4, 4) + le_bytes(e + 8, 4);
+        TEST_ASSERT(end <= compiled.size);
+    }
+    /* Four units, one protocol, eight named checks among the CHECK records. */
+    TEST_ASSERT_EQ(le_bytes(b + 32 + 16 * 2 + 12, 4), (uint64_t)HTTP1_UNIT_TRAILER_SECTION + 1);
+    TEST_ASSERT_EQ(le_bytes(b + 32 + 16 * 3 + 12, 4), (uint64_t)HTTP1_PROTOCOL_SERVER + 1);
+    const uint8_t *checks = b + le_bytes(b + 32 + 16 * 10 + 4, 4);
+    uint32_t named = 0;
+    for (uint32_t k = 0; k < le_bytes(b + 32 + 16 * 10 + 12, 4); k++) {
+        if (checks[20 * k] == 1) {
+            TEST_ASSERT(le_bytes(checks + 20 * k + 2, 2) <= HTTP1_CHECK_NO_FRAMING_IN_TRAILERS);
+            named++;
+        }
+    }
+    TEST_ASSERT_EQ(named, (uint32_t)HTTP1_CHECK_NO_FRAMING_IN_TRAILERS + 1);
+    /* The protocol's bounds are the header's. */
+    const uint8_t *proto = b + le_bytes(b + 32 + 16 * 3 + 4, 4);
+    TEST_ASSERT_EQ(le_bytes(proto + 24, 8), (uint64_t)HTTP1_SERVER_WINDOW);
+    TEST_ASSERT_EQ(le_bytes(proto + 16, 8), (uint64_t)HTTP1_SERVER_MEMORY);
+}
+
+/* The same format lowered twice, from memory that held other bytes, is the
+ * same bytes: nothing of the memory lsc was given, or of where it is, gets
+ * into them. And with less memory than it needs, lsc_lower fails with
+ * "out of memory", at every size, never with another error. */
+void test_lower_every_memory_size(void) {
+    for (size_t f = 0; f + 1 < FORMAT_COUNT; f++) {
+        uint8_t *text;
+        size_t length;
+        TEST_REQUIRE(read_format(formats[f], &text, &length));
+        lsc_program program;
+        lsc_compiled first, again;
+        lsc_error error;
+        TEST_REQUIRE(lowered_sized(text, length, name_of(formats[f]), BLOCK_SIZE / 4, &program, &first, &error));
+        static uint8_t copy[1 << 20];
+        uint32_t size = first.size;
+        TEST_REQUIRE(size <= sizeof copy);
+        lc_bytes_copy(copy, first.bytes, size);
+        for (size_t i = 0; i < BLOCK_SIZE / 2; i++) block[i] = (uint8_t)(i * 7);
+        TEST_REQUIRE(lowered_sized(text, length, name_of(formats[f]), BLOCK_SIZE / 4, &program, &again, &error));
+        TEST_ASSERT_EQ(again.size, size);
+        TEST_ASSERT(again.size == size && lc_bytes_compare(copy, again.bytes, size) == 0);
+
+        /* The least it works with, by halving; then sizes below it. */
+        size_t lo = 0, hi = BLOCK_SIZE / 4;
+        while (lo < hi) {
+            size_t mid = lo + (hi - lo) / 2;
+            if (lowered_sized(text, length, name_of(formats[f]), mid, &program, &again, &error)) hi = mid;
+            else lo = mid + 1;
+        }
+        size_t step = lo / 512 + 1;
+        for (size_t m = 0; m < lo; m += step) {
+            bool right = !lowered_sized(text, length, name_of(formats[f]), m, &program, &again, &error) &&
+                         error.message != NULL && starts_with(error.message, "out of memory");
+            TEST_ASSERT(right);
+            if (!right) {
+                _test_print_text(formats[f]);
+                _test_print_text(": wrong at that size\n");
+                break;
+            }
+        }
+        TEST_ASSERT(lowered_sized(text, length, name_of(formats[f]), lo, &program, &again, &error));
+        TEST_ASSERT(again.size == size && lc_bytes_compare(copy, again.bytes, size) == 0);
+        lc_heap_free(text);
+    }
+}
+
+/* A crc model's TABLE records, run as docs/vm.md's CRC says, give what
+ * lsc_run's bit by bit crc() gives, and the catalogue's check values for
+ * "123456789". */
+static uint64_t reflect_bits(uint64_t x, uint32_t bits) {
+    uint64_t y = 0;
+    for (uint32_t i = 0; i < bits; i++) y = (y << 1) | ((x >> i) & 1);
+    return y;
+}
+
+static uint64_t table_crc(const uint8_t *model, const uint8_t *data, size_t length) {
+    uint32_t width = model[0];
+    bool in = model[1], out = model[2];
+    uint64_t init = le_bytes(model + 8, 8), xor_out = le_bytes(model + 16, 8);
+    uint64_t mask = width == 64 ? UINT64_MAX : ((uint64_t)1 << width) - 1;
+    const uint8_t *table = model + 256;
+    uint64_t r;
+    if (in) {
+        r = reflect_bits(init & mask, width);
+        for (size_t i = 0; i < length; i++) r = (r >> 8) ^ le_bytes(table + 8 * ((r ^ data[i]) & 0xff), 8);
+        if (!out) r = reflect_bits(r, width);
+    } else {
+        r = (init & mask) << (64 - width);
+        for (size_t i = 0; i < length; i++) r = (r << 8) ^ le_bytes(table + 8 * (((r >> 56) ^ data[i]) & 0xff), 8);
+        r >>= 64 - width;
+        if (out) r = reflect_bits(r, width);
+    }
+    return (r ^ xor_out) & mask;
+}
+
+void test_lower_crc_tables(void) {
+    static const struct {
+        const char *args;
+        uint64_t    check;
+    } models[] = {
+        { "32, 0x04c11db7, 0xffffffff, true, true, 0xffffffff", 0xcbf43926u },          /* CRC-32 */
+        { "32, 0x04c11db7, 0xffffffff, false, false, 0xffffffff", 0xfc891918u },        /* CRC-32/BZIP2 */
+        { "16, 0x1021, 0xffff, false, false, 0", 0x29b1u },                             /* CRC-16/IBM-3740 */
+        { "16, 0x8005, 0, true, true, 0", 0xbb3du },                                    /* CRC-16/ARC */
+        { "8, 0x07, 0, false, false, 0", 0xf4u },                                       /* CRC-8/SMBUS */
+        { "5, 0x05, 0x1f, true, true, 0x1f", 0x19u },                                   /* CRC-5/USB */
+        { "64, 0x42f0e1eba9ea3693, 0xffffffffffffffff, true, true, 0xffffffffffffffff",
+          0x995dc9bbdf1939faull },                                                       /* CRC-64/XZ */
+        { "12, 0x80f, 0, false, true, 0", 0xdafu },                                     /* CRC-12/UMTS */
+    };
+    for (size_t k = 0; k < sizeof models / sizeof models[0]; k++) {
+        char text[512];
+        size_t n = 0;
+        const char *parts[] = { "unit u limit 64 = { data: bytes[9]; let c = crc(data, ", models[k].args, "); };\n" };
+        for (size_t p = 0; p < 3; p++) {
+            for (size_t i = 0; parts[p][i] != '\0'; i++) text[n++] = parts[p][i];
+        }
+        lsc_program program;
+        lsc_compiled compiled;
+        lsc_error error;
+        TEST_REQUIRE(lowered_sized((const uint8_t *)text, n, "crcs", BLOCK_SIZE / 4, &program, &compiled, &error));
+        const uint8_t *b = compiled.bytes;
+        const uint8_t *tables = b + le_bytes(b + 32 + 16 * 8 + 4, 4);
+        TEST_REQUIRE_EQ(le_bytes(b + 32 + 16 * 8 + 12, 4), 9u);
+        static const uint8_t input[] = "123456789";
+        TEST_ASSERT_EQ(table_crc(tables, input, 9), models[k].check);
+
+        /* lsc_run's value, bit by bit, over other bytes too. */
+        static const uint8_t other[] = "\x00\xff\x80\x01lightsft";
+        recorder r;
+        lsc_fault fault;
+        TEST_REQUIRE_EQ(run_sized(&program, decl_named(&program, "u"), NULL, 0, other, 9, BLOCK_SIZE / 4, &r, &fault,
+                                  NULL),
+                        LSC_EV_DONE);
+        const uint8_t *value = r.events[0].value;
+        TEST_ASSERT_EQ(le_bytes(value + 16, 8), table_crc(tables, other, 9));
+    }
+}
+
+/* The changed sources of test_changed_sources, those that check and bound:
+ * lsc_lower compiles each, or refuses it with an error of the file's, never
+ * one of lsc's own ("lsc: ..."), and lists back what it wrote. */
+void test_lower_changed_sources(void) {
+    static const uint8_t bytes[] = "{}()[]<>;:,.=|?*+-^\"'\\#\n\r\t 0x9az_";
+    static uint8_t changed[1 << 20];
+    uint8_t *lib;
+    size_t lib_length;
+    TEST_REQUIRE(read_format("formats/lib/utf8.lss", &lib, &lib_length));
+    rng_state = 0x2545f4914f6cdd1du;
+    uint32_t lowered = 0;
+    for (size_t f = 0; f + 1 < FORMAT_COUNT; f++) {
+        uint8_t *text;
+        size_t length;
+        TEST_REQUIRE(read_format(formats[f], &text, &length));
+        TEST_REQUIRE(length + 1 < sizeof changed);
+        for (int round = 0; round < CHANGE_ROUNDS; round++) {
+            lc_bytes_copy(changed, text, length);
+            size_t n = length;
+            for (int edits = 1 + (int)(next_random() % 3); edits > 0; edits--) {
+                size_t at = n == 0 ? 0 : next_random() % n;
+                uint8_t b = (next_random() & 7) == 0 ? (uint8_t)next_random()
+                                                     : bytes[next_random() % (sizeof bytes - 1)];
+                uint64_t how = next_random() % 3;
+                if (how == 0 && n > 0) {
+                    changed[at] = b;
+                } else if (how == 1 && n > 0) {
+                    lc_bytes_move(changed + at, changed + at + 1, n - at - 1);
+                    n--;
+                } else if (how == 2) {
+                    lc_bytes_move(changed + at + 1, changed + at, n - at);
+                    changed[at] = b;
+                    n++;
+                }
+            }
+            lsc_error error;
+            lsc_program program;
+            size_t used;
+            if (check_sized(changed, n, lib, lib_length, name_of(formats[f]), BLOCK_SIZE / 2, &program, &error,
+                            &used) != CHECKED) {
+                continue;
+            }
+            lsc_memory memory = { block, BLOCK_SIZE / 2, used };
+            if (!lsc_bound(&program, &memory, &error)) continue;
+            lsc_compiled compiled;
+            if (lsc_lower(&program, &memory, &compiled, &error)) {
+                size_t printed = 0;
+                lsc_sink sink = { count_bytes, &printed };
+                TEST_ASSERT(lsc_list_code(&compiled, &sink));
+                lowered++;
+            } else {
+                TEST_ASSERT_NOT_NULL(error.message);
+                TEST_ASSERT(!starts_with(error.message, "lsc:") && !starts_with(error.message, "out of memory"));
+                if (starts_with(error.message, "lsc:")) _test_print_text(error.message);
+            }
+        }
+        lc_heap_free(text);
+    }
+    TEST_ASSERT(lowered > 0);
+    lc_heap_free(lib);
+}
+
 int main(int argc, char **argv, char **envp) {
     (void)envp;
     test_init(argc, argv);
@@ -1372,5 +1629,9 @@ int main(int argc, char **argv, char **envp) {
     TEST_RUN(test_bound_http1);
     TEST_RUN(test_run_counts);
     TEST_RUN(test_run_arguments);
+    TEST_RUN(test_lower_http1);
+    TEST_RUN_TIMEOUT(test_lower_every_memory_size, 120000);
+    TEST_RUN(test_lower_crc_tables);
+    TEST_RUN_TIMEOUT(test_lower_changed_sources, 120000);
     return test_main();
 }

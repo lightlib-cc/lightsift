@@ -272,7 +272,7 @@ fi
 
 # lsc's library: everything but its main and its system layer. It calls
 # nothing in liblightc.a, so every mode builds it the same way.
-LSC_LIB="lex parse dump check layout analyze bounds run"
+LSC_LIB="lex parse dump check layout analyze bounds run lower write"
 LSC_OBJS=""
 for f in $LSC_LIB main; do
     LSC_OBJS="$LSC_OBJS \$builddir/lsc/$f.o"
@@ -321,6 +321,51 @@ build test-lsc-unit: run \$builddir/test_lsc
     TESTS="test-lsc-unit test-lsc-cases test-corpus"
 fi
 
+# --- The verifier (ROADMAP 2.2) ---
+# src/verify.c builds in every mode. tests/test_verify.c runs it over what
+# lsc compiles in process, so it links lsc's library: on lightc's
+# tests/test.h in the freestanding modes, on the C library under the
+# sanitizers in hosted mode.
+VERIFY_OBJS=" \$builddir/verify.o"
+for f in $LSC_LIB; do
+    VERIFY_OBJS="$VERIFY_OBJS \$builddir/lsc/$f.o"
+done
+BUILDS="${BUILDS}build \$builddir/verify.o: cc src/verify.c
+build \$builddir/test_verify.o: cc tests/test_verify.c
+"
+if [ "$HOSTED" -eq 1 ]; then
+    BUILDS="${BUILDS}  cflags = \$cflags -DVERIFY_HOSTED -Itools/lsc
+build \$builddir/test_verify: link \$builddir/test_verify.o$VERIFY_OBJS
+"
+else
+    BUILDS="${BUILDS}  cflags = \$cflags -I$LIGHTC/tests -Itools/lsc
+build \$builddir/test_verify: link \$builddir/test_verify.o$VERIFY_OBJS | $LIGHTC_LIB
+  libs = $LIGHTC_LIB
+"
+fi
+BUILDS="${BUILDS}build test-verify: run \$builddir/test_verify
+"
+TARGETS="$TARGETS \$builddir/test_verify"
+TESTS="$TESTS test-verify"
+
+# --- The compiled formats (ROADMAP 2.1) ---
+# lsc writes each format's .lsf, .lsf.c and .h into build/gen/, and each
+# .lsf.c compiles, its header with it: the header's _Static_asserts hold for
+# this target. lsc runs as part of the build, so a cross build, whose lsc
+# can't run here, leaves them out; ci/headers.sh compiles tests/http1.h for
+# any target.
+GEN_BUILDS=""
+if [ "$ARCH" = "$(uname -m)" ]; then
+    for f in formats/*.lss tests/corpus/*.lss; do
+        name=${f##*/}
+        name=${name%.lss}
+        GEN_BUILDS="${GEN_BUILDS}build \$builddir/gen/$name.lsf \$builddir/gen/$name.lsf.c \$builddir/gen/$name.h: lsc_write $f | \$builddir/lsc/lsc $(echo formats/lib/*.lss)
+build \$builddir/gen/$name.lsf.o: cc \$builddir/gen/$name.lsf.c
+"
+        TARGETS="$TARGETS \$builddir/gen/$name.lsf.o"
+    done
+fi
+
 # --- Generate build.ninja ---
 
 cat > build.ninja << EOF
@@ -360,6 +405,12 @@ rule corpus
 
 build \$builddir/header.o: cc tests/header.c
 $BUILDS$LIGHTC_EDGES
+# lsc writes a format's compiled format and header (ROADMAP 2.1).
+rule lsc_write
+  command = mkdir -p \$builddir/gen && \$builddir/lsc/lsc --write --out \$builddir/gen \$in
+  description = LSC \$in
+
+$GEN_BUILDS
 build test-lsc-cases: lsc_cases | \$builddir/lsc/lsc tests/lsc/run.sh
 build test-corpus: corpus | \$builddir/lsc/lsc tests/corpus/run.sh
 

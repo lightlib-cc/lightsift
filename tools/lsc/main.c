@@ -9,7 +9,10 @@
  * stops at the first error with the file, line and column, the line and a
  * mark under what's wrong. With --tree it prints the syntax tree of each
  * format named (lsc_dump) and checks nothing; with --types, the C layout of
- * its values (lsc_dump_layout). ROADMAP 2.1 adds the writing.
+ * its values (lsc_dump_layout). With --write it compiles each format
+ * (lsc_lower) and writes <format>.lsf, <format>.lsf.c and <format>.h into
+ * DIR, the current directory unless --out names one; with --code it lists
+ * the compiled code instead, read back from the bytes it would write.
  *
  * With --run it runs START, a unit or protocol of the format, over the
  * file INPUT with the reference interpreter (lsc_run), and prints the
@@ -809,7 +812,8 @@ static void write_report(output *out, const lsc_program *program) {
 }
 
 static const char usage[] =
-    "usage: lsc [--tree | --types | --report] FORMAT.lss...\n"
+    "usage: lsc [--tree | --types | --report | --code] FORMAT.lss...\n"
+    "       lsc --write [--out DIR] FORMAT.lss...\n"
     "       lsc --run [--split] FORMAT.lss START [NAME=VALUE...] INPUT\n"
     "       lsc --counts FORMAT.lss START [NAME=VALUE...] INPUT\n"
     "\n"
@@ -821,6 +825,9 @@ static const char usage[] =
     "  --report  print each unit's and protocol's bounds: the most memory and\n"
     "            window any input can make it use, and the most times it\n"
     "            examines a byte\n"
+    "  --write   compile each format and write FORMAT.lsf, FORMAT.lsf.c and\n"
+    "            FORMAT.h into DIR, or the current directory\n"
+    "  --code    list each format's compiled code\n"
     "  --run     run START, a unit or protocol, over the file INPUT with the\n"
     "            reference interpreter, and print its events; NAME=VALUE gives\n"
     "            each of START's parameters. A run that uses more than the\n"
@@ -830,6 +837,69 @@ static const char usage[] =
     "  --counts  run START as --run does, and print how it ended and what it\n"
     "            used, against the bounds\n"
     "  --help    print this\n";
+
+/* --- Writing: --write ----------------------------------------------------- */
+
+/* Text collected in lsc's memory, for a file written whole. */
+typedef struct {
+    lsc_memory *memory;
+    uint8_t    *data;
+    size_t      size, room;
+    bool        failed;
+} text_file;
+
+static void text_file_write(void *context, const uint8_t *bytes, size_t length) {
+    text_file *t = context;
+    if (t->failed) return;
+    if (t->size + length > t->room) {
+        size_t room = t->room == 0 ? 65536 : t->room;
+        while (room < t->size + length) room *= 2;
+        uint8_t *data = lsc_allocate(t->memory, room);
+        if (data == NULL) {
+            t->failed = true;
+            return;
+        }
+        for (size_t i = 0; i < t->size; i++) data[i] = t->data[i];
+        t->data = data;
+        t->room = room;
+    }
+    for (size_t i = 0; i < length; i++) t->data[t->size++] = bytes[i];
+}
+
+/* DIR/<name><suffix>, written whole. */
+static bool write_output(const char *dir, lsc_bytes name, const char *suffix, const void *bytes, size_t length) {
+    char path[MAX_PATH];
+    size_t n = 0, d = text_length(dir), s = text_length(suffix);
+    if (d + 1 + name.length + s >= MAX_PATH) {
+        say(dir, "a path too long to write", NULL);
+        return false;
+    }
+    for (size_t i = 0; i < d; i++) path[n++] = dir[i];
+    if (n > 0 && path[n - 1] != '/') path[n++] = '/';
+    for (uint32_t i = 0; i < name.length; i++) path[n++] = (char)name.data[i];
+    for (size_t i = 0; i < s; i++) path[n++] = suffix[i];
+    path[n] = '\0';
+    const char *why = NULL;
+    if (!lsc_sys_write_file(path, bytes, length, &why)) {
+        say(path, "can't write it", why);
+        return false;
+    }
+    return true;
+}
+
+static bool write_format(const lsc_program *program, const lsc_compiled *compiled, const char *dir, lsc_memory *memory) {
+    text_file header = { .memory = memory }, array = { .memory = memory };
+    lsc_sink to_header = { text_file_write, &header }, to_array = { text_file_write, &array };
+    lsc_write_header(program, compiled, &to_header);
+    lsc_write_array(program, compiled, &to_array);
+    if (header.failed || array.failed) {
+        say(NULL, "out of memory: lsc ran out of the memory it was given, writing", NULL);
+        return false;
+    }
+    return write_output(dir, program->name, ".lsf", compiled->bytes, compiled->size) &&
+           write_output(dir, program->name, ".lsf.c", array.data, array.size) &&
+           write_output(dir, program->name, ".h", header.data, header.size);
+}
 
 /* A format's C prefix: its file's name without the directory and .lss. */
 static lsc_bytes format_name(const char *path) {
@@ -845,9 +915,17 @@ static lsc_bytes format_name(const char *path) {
 
 int lsc_main(int argc, char **argv) {
     bool tree = false, types = false, report_bounds = false, run = false, split = false, counted = false;
+    bool write = false, code = false;
+    const char *out_dir = NULL;
     int first = 1;
     while (first < argc && argv[first][0] == '-') {
-        if (same_text(argv[first], "--tree")) {
+        if (same_text(argv[first], "--write")) {
+            write = true;
+        } else if (same_text(argv[first], "--code")) {
+            code = true;
+        } else if (same_text(argv[first], "--out") && first + 1 < argc) {
+            out_dir = argv[++first];
+        } else if (same_text(argv[first], "--tree")) {
             tree = true;
         } else if (same_text(argv[first], "--types")) {
             types = true;
@@ -874,10 +952,13 @@ int lsc_main(int argc, char **argv) {
         }
         first++;
     }
-    if (first == argc || tree + types + report_bounds + run > 1 || (split && (!run || counted)) ||
-        (run && argc - first < 3)) {
-        if (tree + types + report_bounds + run > 1) {
-            say(NULL, "--tree, --types, --report and --run or --counts: one of them", NULL);
+    int modes = tree + types + report_bounds + run + write + code;
+    if (first == argc || modes > 1 || (split && (!run || counted)) || (run && argc - first < 3) ||
+        (out_dir != NULL && !write)) {
+        if (modes > 1) {
+            say(NULL, "--tree, --types, --report, --write, --code and --run or --counts: one of them", NULL);
+        } else if (out_dir != NULL && !write) {
+            say(NULL, "--out goes with --write", NULL);
         } else if (split && (!run || counted)) {
             say(NULL, "--split goes with --run", NULL);
         } else if (run && argc - first < 3) {
@@ -932,6 +1013,27 @@ int lsc_main(int argc, char **argv) {
         }
         if (report_bounds) {
             write_report(&out_stdout, &program);
+        }
+        if (write || code) {
+            lsc_compiled compiled;
+            if (!lsc_lower(&program, &memory, &compiled, &error)) {
+                if (error.pos.file < file_count) {
+                    report(&error, NULL);
+                } else {
+                    say(files[index].path, error.message, NULL);
+                }
+                status = 1;
+                break;
+            }
+            if (code && !lsc_list_code(&compiled, &sink)) {
+                say(files[index].path, "lsc can't read back the code it wrote: a fault of lsc's", NULL);
+                status = 1;
+                break;
+            }
+            if (write && !write_format(&program, &compiled, out_dir != NULL ? out_dir : ".", &memory)) {
+                status = 1;
+                break;
+            }
         }
         if (run) {
             status = run_main(&program, argv[first + 1], argv + first + 2, argc - first - 3, argv[argc - 1], split,

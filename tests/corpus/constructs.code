@@ -1,0 +1,555 @@
+func 0 unit padded
+  PLACE record padded
+  INT u8
+  SET padded.a
+  PAD 4 '\x00'
+  INT u8
+  SET padded.b
+  PAD 2 any
+  CONST u64 6
+  REGION
+  INTO padded.inner
+  INT u8
+  SET padded_inner.x
+  PAD 4 '\x00'
+  INT u8
+  SET padded_inner.y
+  PAD 2 any
+  OUT
+  REGION_END
+  OUT
+  RET
+
+func 1 unit ended
+  PLACE record ended
+  INT u8
+  SET ended.n
+  GET up 0 ended.n
+  REGION
+  NUM base 10 more [0-9] {1,3}
+  SET ended.digits
+  AT_END
+  REGION_END
+  OUT
+  RET
+
+func 2 unit flagged
+  PLACE record flagged
+  INT u8
+  SET flagged.flags
+  GET up 0 flagged.flags
+  CONST u64 4
+  LT u64
+  CHECK known_flags
+  GET up 0 flagged.flags
+  CONST u64 1
+  AND u64
+  CONST u64 1
+  EQ u64
+  IF
+    then:
+      INTO flagged.wide
+      INT u16be
+      SET flagged_wide.v
+      OUT
+      PRESENT flagged.has_wide
+    else:
+  GET up 0 flagged.flags
+  CONST u64 1
+  AND u64
+  CONST u64 0
+  EQ u64
+  IF
+    then:
+      INT u8
+      SET flagged.narrow
+      PRESENT flagged.has_narrow
+    else:
+  GET up 0 flagged.flags
+  CONST u64 2
+  AND u64
+  CONST u64 2
+  EQ u64
+  IF
+    then:
+      CONST u64 2
+      BYTES
+      SET flagged.extra
+      PRESENT flagged.has_extra
+    else:
+  GET up 0 flagged.has_wide
+  HAS
+  IF
+    then:
+      GET up 0 flagged.has_wide
+      VALUE_OF
+      FIELD flagged_wide.v
+    else:
+      CONST u64 0
+  SET flagged.w
+  OUT
+  RET
+
+func 3 unit absent
+  PLACE record absent
+  INT u8
+  SET absent.flags
+  GET up 0 absent.flags
+  CONST u64 1
+  EQ u64
+  IF
+    then:
+      INTO absent.wide
+      INT u16be
+      SET absent_wide.v
+      OUT
+      PRESENT absent.has_wide
+    else:
+  GET up 0 absent.has_wide
+  VALUE_OF
+  FIELD absent_wide.v
+  SET absent.v
+  OUT
+  RET
+
+func 4 unit pair
+  PLACE record pair
+  LIT_SPAN "="
+  DELIM 1
+  UNTIL
+  SET pair.key
+  LIT "="
+  LIT_SPAN ";"
+  DELIM 1
+  REGION_UNTIL
+  NUM base 10 more [0-9] {1,5}
+  SET pair.value
+  REGION_END
+  LIT ";"
+  OUT
+  RET
+
+func 5 unit framed
+  PLACE record framed
+  INT u8
+  SET framed.n
+  GET up 0 framed.n
+  REGION
+  INTO framed.body
+  LIT_SPAN ","
+  DELIM 1
+  UNTIL
+  SET framed_body.k
+  LIT ","
+  REST
+  SET framed_body.rest
+  OUT
+  REGION_END
+  OUT
+  RET
+
+func 6 unit numbers
+  PLACE record numbers
+  INT u32be
+  SET numbers.a
+  INT u16be
+  SET numbers.b
+  INT u24le
+  SET numbers.c
+  GET up 0 numbers.a
+  GET up 0 numbers.b
+  DIV u64
+  SET numbers.quotient
+  GET up 0 numbers.a
+  GET up 0 numbers.b
+  MOD u64
+  SET numbers.remainder
+  GET up 0 numbers.b
+  CONST u64 4
+  SHL u64
+  SET numbers.up
+  GET up 0 numbers.a
+  CONST u64 3
+  SHR u64
+  SET numbers.down
+  GET up 0 numbers.a
+  CONST u64 40
+  SHL u64
+  SET numbers.wide
+  GET up 0 numbers.a
+  GET up 0 numbers.b
+  MIN u64
+  SET numbers.low
+  GET up 0 numbers.a
+  GET up 0 numbers.b
+  MAX u64
+  SET numbers.high
+  GET up 0 numbers.a
+  SIGNED
+  CONST i64 100000
+  SUB i64
+  SET numbers.s
+  GET up 0 numbers.s
+  UNSIGNED
+  SET numbers.back
+  GET up 0 numbers.s
+  NEG i64
+  SET numbers.negated
+  GET up 0 numbers.c
+  IN_CLASS [0-9]
+  SET numbers.digit
+  OUT
+  RET
+
+func 7 unit crcs
+  PLACE record crcs
+  CONST u64 9
+  BYTES
+  SET crcs.data
+  INT u32le
+  SET crcs.crc32
+  INT u16be
+  SET crcs.crc16
+  INT u64le
+  SET crcs.crc64
+  GET up 0 crcs.data
+  CRC width 32 poly 0x0000000004c11db7 init 0x00000000ffffffff refin refout xorout 0x00000000ffffffff
+  GET up 0 crcs.crc32
+  EQ u64
+  CHECK crc32_ok
+  GET up 0 crcs.data
+  CRC width 16 poly 0x0000000000001021 init 0x0000000000000000 xorout 0x0000000000000000
+  GET up 0 crcs.crc16
+  EQ u64
+  CHECK crc16_ok
+  GET up 0 crcs.data
+  CRC width 64 poly 0x42f0e1eba9ea3693 init 0xffffffffffffffff refin refout xorout 0xffffffffffffffff
+  GET up 0 crcs.crc64
+  EQ u64
+  CHECK crc64_ok
+  OUT
+  RET
+
+func 8 unit listed
+  PLACE record listed
+  INT u8
+  SET listed.n
+  LIST list t12
+  GET up 0 listed.n
+  REP [\x00-\xff] more [\x00-\xff] {pop}
+    ELEM
+    INT u8
+    SET t12.0
+    ELEM_END
+  LIST_END
+  SET listed.items
+  GET up 0 listed.items
+  UNIQUE it
+  CHECK distinct
+  GET up 0 listed.items
+  FIRST
+  SET listed.head
+  GET up 0 listed.items
+  LAST
+  SET listed.tail
+  GET up 0 listed.items
+  CONST u64 1
+  AT
+  SET listed.second
+  GET up 0 listed.items
+  QUERY all
+    IT
+    CONST u64 100
+    LT u64
+  SET listed.all_small
+  GET up 0 listed.items
+  QUERY any
+    IT
+    CONST u64 0
+    EQ u64
+  SET listed.any_zero
+  GET up 0 listed.items
+  QUERY count
+    IT
+    CONST u64 2
+    MOD u64
+    CONST u64 0
+    EQ u64
+  SET listed.evens
+  GET up 0 listed.items
+  QUERY find
+    IT
+    CONST u64 10
+    GT u64
+  SET listed.big
+  OUT
+  RET
+
+func 9 unit csv
+  PLACE record csv
+  CONST bool 0
+  REP [-] more [-] {0,1}
+    LIT "-"
+    DROP
+    CONST bool 1
+  SET csv.negative
+  LIST list t14
+  ELEM
+  NUM base 10 more [0-9] {1,3}
+  SET t14.0
+  ELEM_END
+  REP [,] more [,] {1,2}
+    LIT ","
+    ELEM
+    NUM base 10 more [0-9] {1,3}
+    SET t14.0
+    ELEM_END
+  LIST_END
+  SET csv.values
+  LIT ";"
+  OUT
+  RET
+
+func 10 unit tail
+  PLACE record tail
+  INTO tail.kind
+  ALT depth 0 end 0
+    [\x00-`c-\xff]:
+      TAG tail_kind.tag 2
+    [a]:
+      TAG tail_kind.tag 0
+      LIT "a"
+    [b]:
+      TAG tail_kind.tag 1
+      LIT "b"
+  OUT
+  LIT ";"
+  OUT
+  RET
+
+func 11 unit words
+  PLACE record words
+  MARK
+  ALT depth 0
+    [a]:
+      ALT depth 1
+        [b]:
+          ALT depth 2 end 0
+            [\x00-bd-\xff]:
+              LIT "ab"
+            [c]:
+              LIT "abc"
+    [b]:
+      LIT "b"
+  SPAN
+  SET words.w
+  LIT ";"
+  OUT
+  RET
+
+func 12 unit method
+  PLACE record method
+  INTO method.m
+  ALT depth 0
+    [Gg]:
+      TAG method_m.tag 0
+      LIT i"get"
+    [Pp]:
+      ALT depth 1
+        [Oo]:
+          TAG method_m.tag 2
+          LIT i"post"
+        [Uu]:
+          TAG method_m.tag 1
+          LIT i"put"
+  OUT
+  LIT " "
+  OUT
+  RET
+
+func 13 unit nested
+  PLACE record nested
+  CONST u64 6
+  BYTES
+  SET nested.raw
+  GET up 0 nested.raw
+  AS 24 (as #24)
+  SET nested.inner
+  OUT
+  RET
+
+func 14 unit as_error
+  PLACE record as_error
+  CONST u64 4
+  BYTES
+  SET as_error.raw
+  LIT ";"
+  GET up 0 as_error.raw
+  AS 25 (as #25)
+  SET as_error.n
+  OUT
+  RET
+
+func 15 unit tree
+  PLACE record node
+  CALL 26 (rule node)
+  OUT
+  RET
+
+func 16 unit chain
+  PLACE record even
+  CALL 27 (rule even)
+  OUT
+  RET
+
+func 17 unit dropped
+  PLACE record dropped
+  FRAME record dropped
+  INT u8
+  SET dropped.a
+  GET up 0 dropped.a
+  CONST u64 10
+  LT u64
+  CHECK small
+  OUT
+  INT u8
+  SET dropped.b
+  OUT
+  RET
+
+func 18 unit header
+  PLACE record header
+  INT u8
+  SET header.kind
+  INT u8
+  SET header.len
+  OUT
+  RET
+
+func 19 unit semicolon
+  LIT ";"
+  RET
+
+func 20 unit word
+  PLACE record t34
+  MARK
+  SCAN [a-z] more [a-z] {1,-}
+  SPAN
+  SET t34.0
+  OUT
+  RET
+
+func 21 protocol walk
+  CONST u64 0
+  VSET v0
+  LOOP
+    SCOPE 1
+      UNIT header -> u0
+      VGET v0
+      CONST u64 1
+      ADD u64
+      VSET v0
+      UREF u0
+      FIELD header.kind
+      CONST u64 1
+      EQ u64
+      IF
+        then:
+          DELIVER u0
+          UREF u0
+          FIELD header.len
+          DATA
+        else:
+          UREF u0
+          FIELD header.kind
+          CONST u64 2
+          EQ u64
+          IF
+            then:
+              LIT_SPAN ";"
+              DELIM 1
+              SKIP_UNTIL
+              DISCARD semicolon
+            else:
+              BREAK 4
+  VGET v0
+  CONST u64 4
+  LE u64
+  CHECK few
+  ALIGN 4 any
+  EXPECT_END
+  RET
+
+func 22 protocol framed_word
+  SCOPE 2
+    UNIT header -> u0
+    DELIVER u0
+    UREF u0
+    FIELD header.len
+    UNIT word -> u1 in[pop]
+    DELIVER u1
+    RUN rest
+  RET
+
+func 23 protocol rest
+  DATA_TO_END
+  RET
+
+func 24 as #24 -> current record nested_inner
+  MARK
+  INT u16be
+  SET nested_inner.a
+  MATCHED 0
+  SET nested_inner.m
+  LEFT
+  SET nested_inner.rest
+  REST
+  SET nested_inner.b
+  SPAN
+  DROP
+  RET
+
+func 25 as #25 -> push
+  NUM base 10 more [0-9] {1,4}
+  RET
+
+func 26 rule node -> current record node
+  INT u8
+  SET node.v
+  REP [(] more [(] {0,1}
+    LIT "("
+    INTO node.low
+    CALL 26 (rule node)
+    OUT
+    LIT ")"
+    PRESENT node.has_low
+  REP [[] more [[] {0,1}
+    LIT "["
+    INTO node.high
+    CALL 26 (rule node)
+    OUT
+    LIT "]"
+    PRESENT node.has_high
+  RET
+
+func 27 rule even -> current record even
+  INT u8
+  SET even.n
+  REP [+] more [+] {0,1}
+    LIT "+"
+    INTO even.next
+    CALL 28 (rule odd)
+    OUT
+    PRESENT even.has_next
+  RET
+
+func 28 rule odd -> current record odd
+  INT u8
+  SET odd.n
+  REP [-] more [-] {0,1}
+    LIT "-"
+    INTO odd.next
+    CALL 27 (rule even)
+    OUT
+    PRESENT odd.has_next
+  RET

@@ -163,7 +163,7 @@ expect_error "a NUL in an import's path" 1 \
     "$i/imports_nul.lss:3:1: error: an import whose path is too long, or holds a NUL" "$lsc" $i/imports_nul.lss
 
 expect_error "two of --types, --report and --run" 2 \
-    "lsc: --tree, --types, --report and --run or --counts: one of them" "$lsc" --types --report formats/pcap.lss
+    "lsc: --tree, --types, --report, --write, --code and --run or --counts: one of them" "$lsc" --types --report formats/pcap.lss
 expect_error "--split without --run" 2 "lsc: --split goes with --run" "$lsc" --split formats/pcap.lss
 expect_error "--split with --counts" 2 "lsc: --split goes with --run" \
     "$lsc" --counts --split formats/pcap.lss capture tests/corpus/pcap/capture/no_packets.in
@@ -192,6 +192,65 @@ fi
 dd if=/dev/zero of="$tmp/big.lss" bs=1048576 count=16 2> /dev/null
 printf '#' >> "$tmp/big.lss"
 expect_error "a source over 16 MiB" 1 "lsc: $tmp/big.lss: over 16 MiB: *" "$lsc" "$tmp/big.lss"
+
+# --- 5. The compiled format (ROADMAP 2.1) --------------------------------------
+#
+# Each tests/lsc/code/X.lss, a construct or a few, lowers to the code in
+# X.code, as `lsc --code` lists it from the bytes it writes; so does every
+# format, into tests/lsc/formats/X.code, and tests/corpus/X.lss into
+# tests/corpus/X.code. --update rewrites them. Then the writer: two runs
+# write the same bytes, the .lsf.c holds the .lsf's, and the header lsc
+# writes for formats/http1.lss is tests/http1.h.
+
+for f in tests/lsc/code/*.lss; do
+    expect_output --code "$f" "${f%.lss}.code" code
+done
+for f in formats/*.lss; do
+    name=${f##*/}
+    expect_output --code "$f" "tests/lsc/formats/${name%.lss}.code" code
+done
+for f in tests/corpus/*.lss; do
+    expect_output --code "$f" "${f%.lss}.code" code
+done
+
+mkdir -p "$tmp/w1" "$tmp/w2"
+for f in formats/*.lss tests/corpus/*.lss tests/lsc/code/*.lss tests/lsc/types/*.lss; do
+    name=${f##*/}
+    name=${name%.lss}
+    checks=$((checks + 1))
+    if ! "$lsc" --write --out "$tmp/w1" "$f" > "$tmp/out" 2>&1 ||
+       ! "$lsc" --write --out "$tmp/w2" "$f" > "$tmp/out" 2>&1; then
+        fail "$f doesn't write"
+        sed 's/^/    /' "$tmp/out"
+        continue
+    fi
+    for suffix in .lsf .lsf.c .h; do
+        if ! cmp -s "$tmp/w1/$name$suffix" "$tmp/w2/$name$suffix"; then
+            fail "$f: two runs write different $name$suffix"
+        fi
+    done
+    # The array's bytes are the .lsf's.
+    if [ "$(od -An -v -tx1 "$tmp/w1/$name.lsf" | tr -s ' \n' '  ' | sed 's/^ //; s/ $//')" != \
+         "$(sed -n 's/^    //p' "$tmp/w1/$name.lsf.c" | tr -d ',' | sed 's/0x//g' | tr -s ' \n' '  ' | sed 's/^ //; s/ $//')" ]; then
+        fail "$f: $name.lsf.c doesn't hold $name.lsf"
+    fi
+done
+checks=$((checks + 1))
+if [ $update -eq 1 ]; then
+    cp "$tmp/w1/http1.h" tests/http1.h
+elif ! cmp -s tests/http1.h "$tmp/w1/http1.h"; then
+    fail "the header lsc writes for formats/http1.lss isn't tests/http1.h"
+    diff -u tests/http1.h "$tmp/w1/http1.h" | sed 's/^/    /'
+fi
+
+expect_error "--out without --write" 2 "lsc: --out goes with --write" "$lsc" --out "$tmp" formats/pcap.lss
+expect_error "--write and --code" 2 "lsc: --tree, --types, --report, --write, --code and --run or --counts: one of them" \
+    "$lsc" --write --code formats/pcap.lss
+expect_error "a directory that isn't there" 1 "lsc: $tmp/none/pcap.lsf: can't write it (*)" \
+    "$lsc" --write --out "$tmp/none" formats/pcap.lss
+printf 'unit u limit 2^40 = { [a]{0,4294967295}; ";"; };\n' > "$tmp/count.lss"
+expect_error "a count the compiled format can't hold" 1 \
+    "$tmp/count.lss:1:29: error: a count bound past 2^32-2: *" "$lsc" --code "$tmp/count.lss"
 
 echo "lsc: $((checks - failures)) of $checks checks passed"
 [ $failures -eq 0 ]

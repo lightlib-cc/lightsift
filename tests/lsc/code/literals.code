@@ -1,0 +1,12 @@
+func 0 unit greeting
+  PLACE record greeting
+  LIT "GET /"
+  LIT i"host:"
+  LIT "x"
+  MARK
+  LIT "abcd"
+  SPAN
+  SET greeting.word
+  AT_END
+  OUT
+  RET

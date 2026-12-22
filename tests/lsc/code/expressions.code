@@ -1,0 +1,154 @@
+func 0 unit exprs (1 args)
+  PLACE record exprs
+  INT u8
+  SET exprs.n
+  LIST list t1
+  GET up 0 exprs.n
+  REP [a-z] more [] {pop}
+    ELEM
+    INTO t1.0
+    CALL 1 (rule kv)
+    OUT
+    ELEM_END
+  LIST_END
+  SET exprs.items
+  CONST u64 4
+  BYTES
+  SET exprs.raw
+  GET up 0 exprs.items
+  QUERY any
+    IT
+    FIELD kv.k
+    EQ_LIT "a"
+  SET exprs.any_a
+  GET up 0 exprs.items
+  QUERY all
+    IT
+    FIELD kv.v
+    LENGTH
+    CONST u64 4
+    LT u64
+  SET exprs.all_short
+  GET up 0 exprs.items
+  QUERY count
+    IT
+    FIELD kv.v
+    EQ_LIT i"1"
+    IF
+      then:
+        CONST bool 1
+      else:
+        IT
+        FIELD kv.v
+        EQ_LIT "2"
+  SET exprs.nums
+  GET up 0 exprs.n
+  CONST u64 0
+  GT u64
+  IF
+    then:
+      GET up 0 exprs.items
+      FIRST
+      FIELD kv.k
+    else:
+      LIT_SPAN "none"
+  SET exprs.firsts
+  GET up 0 exprs.raw
+  PARAM 0
+  FOLD
+    ACC
+    IT
+    INDEX
+    MUL u64
+    ADD u64
+  SET exprs.sum
+  GET up 0 exprs.raw
+  PARAM 0
+  GET up 0 exprs.n
+  AS 2 (as #2)
+  SET exprs.parsed
+  GET up 0 exprs.raw
+  AS 3 (as #3)
+  SET exprs.plain
+  GET up 0 exprs.raw
+  LTRIM [ ]
+  RTRIM [ ]
+  SET exprs.trimmed
+  GET up 0 exprs.items
+  UNIQUE kv.k
+  SET exprs.sorted
+  GET up 0 exprs.items
+  UNIQUE kv.k icase
+  SET exprs.loose
+  GET up 0 exprs.n
+  CONST u64 7
+  AND u64
+  CONST u64 2
+  SHL u64
+  CONST u64 1
+  SHR u64
+  SET exprs.bits
+  GET up 0 exprs.n
+  SIGNED
+  CONST i64 3
+  SUB i64
+  SET exprs.s
+  GET up 0 exprs.s
+  NEG i64
+  CONST i64 10
+  ADD i64
+  UNSIGNED
+  SET exprs.back
+  GET up 0 exprs.n
+  CONST u64 3
+  MIN u64
+  GET up 0 exprs.n
+  CONST u64 1
+  MAX u64
+  CONST u64 2
+  DIV u64
+  CONST u64 3
+  MOD u64
+  ADD u64
+  SET exprs.small
+  GET up 0 exprs.raw
+  CONST u64 0
+  BYTE_AT
+  IN_CLASS [x]
+  SET exprs.has_x
+  GET up 0 exprs.items
+  COUNT
+  CONST u64 8
+  LE u64
+  CHECK limited
+  OUT
+  RET
+
+func 1 rule kv -> current record kv
+  SCAN_SET [a-z] more [a-z] {1,-} kv.k
+  LIT "="
+  SCAN_SET [0-9] more [0-9] {1,-} kv.v
+  LIT ";"
+  RET
+
+func 2 as #2 (2 args) -> current record exprs_parsed
+  MARK
+  NUM base 10 more [] {2,2}
+  SET exprs_parsed.a
+  GET up 0 exprs_parsed.a
+  PARAM 0
+  ADD u64
+  PARAM 1
+  ADD u64
+  SET exprs_parsed.plus
+  MATCHED 0
+  SET exprs_parsed.m
+  REST
+  SET exprs_parsed.rest
+  SPAN
+  DROP
+  RET
+
+func 3 as #3 -> push
+  NUM base 10 more [0-9] {1,4}
+  RET

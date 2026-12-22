@@ -732,4 +732,41 @@ void lsc_dump_event(const lsc_event *event, const uint8_t *input, size_t length,
 /* The name of an lsc_reason: MISMATCH and the rest. */
 const char *lsc_reason_name(uint8_t reason);
 
+/* --- The compiled format ---------------------------------------------------- */
+
+/* A program compiled (docs/vm.md, The compiled format): the bytes of its
+ * .lsf, in lsc's memory, and the layout id its header carries. */
+typedef struct {
+    const uint8_t *bytes;
+    uint32_t       size;
+    uint64_t       layout_id;
+} lsc_compiled;
+
+/* Lower `program`, which lsc_check, lsc_layout, lsc_analyze and lsc_bound
+ * accepted, to the instructions of docs/vm.md, and write its compiled
+ * format. The same program gives the same bytes, on every host. False with
+ * the first error in `error`: what the format can't hold, such as a count
+ * bound past 2^32 - 2. */
+bool lsc_lower(lsc_program *program, lsc_memory *memory, lsc_compiled *out, lsc_error *error);
+
+/* The layout id of `program`'s C types: FNV-1a 64 over lsc_dump_layout's
+ * text, so that two programs whose types are laid out the same have the
+ * same id. */
+uint64_t lsc_layout_id(const lsc_program *program);
+
+/* Write `program`'s header, <format>.h: its units, protocols, signals and
+ * checks, its C types, the bounds a program sizes its memory by, and
+ * _Static_asserts of the layout. */
+void lsc_write_header(const lsc_program *program, const lsc_compiled *compiled, const lsc_sink *out);
+
+/* Write <format>.lsf.c: the compiled format as a C array, <format>_lsf,
+ * and its size, <format>_lsf_size. */
+void lsc_write_array(const lsc_program *program, const lsc_compiled *compiled, const lsc_sink *out);
+
+/* List `compiled`'s code, read back from its bytes: one function after
+ * another, an instruction a line, bodies indented, with the tables they
+ * name. False, with a line saying why, at what it can't read. tests/lsc/
+ * compares it. */
+bool lsc_list_code(const lsc_compiled *compiled, const lsc_sink *out);
+
 #endif /* LSC_H */

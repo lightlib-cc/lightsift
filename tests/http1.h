@@ -1,12 +1,9 @@
 /*
- * What lsc would write for formats/http1.lss.
+ * http1.h — the types and constants of http1.lss, as lsc writes them.
  *
- * Written by hand until lsc writes headers (ROADMAP 2.1). Every name, type
- * and offset follows docs/language.md's rules for the generated header, and
- * tests/test_lsc.c checks that lsc lays out the same types, and that the
- * window is lsc's bound (lsc --report). The memory and the layout id are
- * illustrative: lsc bounds the values' memory, 14504 bytes here, and the
- * engine's stacks come with the engine.
+ * Every name, type and offset follows docs/language.md's rules for the
+ * generated header, and the _Static_asserts check the layout the compiled
+ * format, http1.lsf, was built for.
  */
 #ifndef HTTP1_LSS_H
 #define HTTP1_LSS_H
@@ -16,7 +13,7 @@
 
 /* Passed to ls_format_load, which refuses a compiled format built from
  * another version of these types. */
-#define HTTP1_LAYOUT_ID 0x8d2f4c61a07be913ull
+#define HTTP1_LAYOUT_ID 0xb493911f327f9979ull
 
 /* The compiled format, defined in http1.lsf.c. */
 extern const uint8_t http1_lsf[];
@@ -32,28 +29,26 @@ enum {
 enum { HTTP1_PROTOCOL_SERVER = 0 };
 enum { HTTP1_SIGNAL_END_OF_MESSAGE = 0 };
 enum {
-    HTTP1_CHECK_KNOWN_MINOR           = 0,
-    HTTP1_CHECK_NO_CL_WITH_TE         = 1,
-    HTTP1_CHECK_ONE_TE                = 2,
-    HTTP1_CHECK_ONE_CL                = 3,
-    HTTP1_CHECK_ONLY_CHUNKED          = 4,
-    HTTP1_CHECK_TE_NEEDS_11           = 5,
-    HTTP1_CHECK_ONE_HOST              = 6,
+    HTTP1_CHECK_KNOWN_MINOR            = 0,
+    HTTP1_CHECK_NO_CL_WITH_TE          = 1,
+    HTTP1_CHECK_ONE_TE                 = 2,
+    HTTP1_CHECK_ONE_CL                 = 3,
+    HTTP1_CHECK_ONLY_CHUNKED           = 4,
+    HTTP1_CHECK_TE_NEEDS_11            = 5,
+    HTTP1_CHECK_ONE_HOST               = 6,
     HTTP1_CHECK_NO_FRAMING_IN_TRAILERS = 7,
 };
 
-/* The most memory and window the server protocol can need, for any input.
- * The window holds a head and its trailers alive at once, each up to
- * MAX_HEAD, and room for one more, so that sliding bytes stays rare
+/* The most memory and window the server protocol can need, for any input
  * (docs/vm.md, Memory). */
-#define HTTP1_SERVER_MEMORY 20480
+#define HTTP1_SERVER_MEMORY 14504
 #define HTTP1_SERVER_WINDOW 49152
 
 /* rule field_line */
 typedef struct {
-    ls_bytes name;    /* tchar only */
-    ls_bytes raw;     /* the value as sent, with its whitespace */
-    ls_bytes value;   /* let: raw without whitespace at either end */
+    ls_bytes name;
+    ls_bytes raw;
+    ls_bytes value;  /* let */
 } http1_field_line;
 
 typedef struct {
@@ -65,14 +60,14 @@ typedef struct {
 /* unit request_head */
 typedef struct {
     ls_bytes              method;
-    ls_bytes              target;          /* vchar only: no control bytes */
-    uint64_t              minor;           /* 0 or 1 */
+    ls_bytes              target;
+    uint64_t              minor;
     http1_field_line_list fields;
     uint64_t              te_count;        /* let */
     uint64_t              cl_count;        /* let */
     bool                  chunked;         /* let */
     uint8_t               _pad0[7];
-    uint64_t              content_length;  /* let: 0 without Content-Length */
+    uint64_t              content_length;  /* let */
 } http1_request_head;
 
 /* rule chunk_ext */
@@ -102,7 +97,10 @@ typedef struct {
 
 /* The layout the compiled format was built for, on x86_64 and aarch64 alike. */
 _Static_assert(sizeof(ls_bytes) == 16, "ls_bytes");
+_Static_assert(offsetof(http1_field_line, raw) == 16, "http1_field_line.raw");
+_Static_assert(offsetof(http1_field_line, value) == 32, "http1_field_line.value");
 _Static_assert(sizeof(http1_field_line) == 48, "http1_field_line");
+_Static_assert(offsetof(http1_field_line_list, count) == 8, "http1_field_line_list.count");
 _Static_assert(sizeof(http1_field_line_list) == 16, "http1_field_line_list");
 _Static_assert(offsetof(http1_request_head, target) == 16, "http1_request_head.target");
 _Static_assert(offsetof(http1_request_head, minor) == 32, "http1_request_head.minor");
@@ -112,8 +110,12 @@ _Static_assert(offsetof(http1_request_head, cl_count) == 64, "http1_request_head
 _Static_assert(offsetof(http1_request_head, chunked) == 72, "http1_request_head.chunked");
 _Static_assert(offsetof(http1_request_head, content_length) == 80, "http1_request_head.content_length");
 _Static_assert(sizeof(http1_request_head) == 88, "http1_request_head");
+_Static_assert(offsetof(http1_chunk_ext, has_value) == 16, "http1_chunk_ext.has_value");
 _Static_assert(offsetof(http1_chunk_ext, value) == 24, "http1_chunk_ext.value");
 _Static_assert(sizeof(http1_chunk_ext) == 40, "http1_chunk_ext");
+_Static_assert(offsetof(http1_chunk_ext_list, count) == 8, "http1_chunk_ext_list.count");
+_Static_assert(sizeof(http1_chunk_ext_list) == 16, "http1_chunk_ext_list");
+_Static_assert(offsetof(http1_chunk_line, ext) == 8, "http1_chunk_line.ext");
 _Static_assert(sizeof(http1_chunk_line) == 24, "http1_chunk_line");
 _Static_assert(sizeof(http1_trailer_section) == 16, "http1_trailer_section");
 

@@ -1,0 +1,261 @@
+func 0 unit request_head
+  PLACE record request_head
+  REP [\r] more [\r] {0,1}
+    LIT "\r\n"
+  SCAN_SET [!#-'*+-.0-9A-Z^-z|~] more [!#-'*+-.0-9A-Z^-z|~] {1,32} request_head.method
+  LIT " "
+  SCAN_SET [!-~] more [!-~] {1,8192} request_head.target
+  LIT " HTTP/1."
+  NUM base 10 more [0-9] {1,1}
+  SET request_head.minor
+  GET up 0 request_head.minor
+  CONST u64 1
+  LE u64
+  CHECK known_minor
+  LIT "\r\n"
+  LIST list t1
+  REP [!#-'*+-.0-9A-Z^-z|~] more [!#-'*+-.0-9A-Z^-z|~] {0,100}
+    ELEM
+    INTO t1.0
+    CALL 5 (rule field_line)
+    OUT
+    ELEM_END
+  LIST_END
+  SET request_head.fields
+  LIT "\r\n"
+  GET up 0 request_head.fields
+  QUERY count
+    IT
+    FIELD field_line.name
+    EQ_LIT i"transfer-encoding"
+  SET request_head.te_count
+  GET up 0 request_head.fields
+  QUERY count
+    IT
+    FIELD field_line.name
+    EQ_LIT i"content-length"
+  SET request_head.cl_count
+  GET up 0 request_head.te_count
+  CONST u64 0
+  EQ u64
+  IF
+    then:
+      CONST bool 1
+    else:
+      GET up 0 request_head.cl_count
+      CONST u64 0
+      EQ u64
+  CHECK no_cl_with_te
+  GET up 0 request_head.te_count
+  CONST u64 1
+  LE u64
+  CHECK one_te
+  GET up 0 request_head.cl_count
+  CONST u64 1
+  LE u64
+  CHECK one_cl
+  GET up 0 request_head.te_count
+  CONST u64 1
+  EQ u64
+  SET request_head.chunked
+  GET up 0 request_head.chunked
+  NOT
+  IF
+    then:
+      CONST bool 1
+    else:
+      GET up 0 request_head.fields
+      QUERY find
+        IT
+        FIELD field_line.name
+        EQ_LIT i"transfer-encoding"
+      FIELD field_line.value
+      EQ_LIT i"chunked"
+  CHECK only_chunked
+  GET up 0 request_head.chunked
+  NOT
+  IF
+    then:
+      CONST bool 1
+    else:
+      GET up 0 request_head.minor
+      CONST u64 1
+      EQ u64
+  CHECK te_needs_11
+  GET up 0 request_head.cl_count
+  CONST u64 1
+  EQ u64
+  IF
+    then:
+      GET up 0 request_head.fields
+      QUERY find
+        IT
+        FIELD field_line.name
+        EQ_LIT i"content-length"
+      FIELD field_line.value
+      AS 6 (as #6)
+    else:
+      CONST u64 0
+  SET request_head.content_length
+  GET up 0 request_head.minor
+  CONST u64 0
+  EQ u64
+  IF
+    then:
+      CONST bool 1
+    else:
+      GET up 0 request_head.fields
+      QUERY count
+        IT
+        FIELD field_line.name
+        EQ_LIT i"host"
+      CONST u64 1
+      EQ u64
+  CHECK one_host
+  OUT
+  RET
+
+func 1 unit chunk_line
+  PLACE record chunk_line
+  NUM base 16 more [0-9A-Fa-f] {1,16}
+  SET chunk_line.size
+  LIST list t4
+  REP [;] more [;] {0,16}
+    ELEM
+    INTO t4.0
+    CALL 7 (rule chunk_ext)
+    OUT
+    ELEM_END
+  LIST_END
+  SET chunk_line.ext
+  LIT "\r\n"
+  OUT
+  RET
+
+func 2 unit crlf
+  LIT "\r\n"
+  RET
+
+func 3 unit trailer_section
+  PLACE record trailer_section
+  LIST list t1
+  REP [!#-'*+-.0-9A-Z^-z|~] more [!#-'*+-.0-9A-Z^-z|~] {0,100}
+    ELEM
+    INTO t1.0
+    CALL 5 (rule field_line)
+    OUT
+    ELEM_END
+  LIST_END
+  SET trailer_section.fields
+  LIT "\r\n"
+  GET up 0 trailer_section.fields
+  QUERY count
+    IT
+    FIELD field_line.name
+    EQ_LIT i"content-length"
+    IF
+      then:
+        CONST bool 1
+      else:
+        IT
+        FIELD field_line.name
+        EQ_LIT i"transfer-encoding"
+    IF
+      then:
+        CONST bool 1
+      else:
+        IT
+        FIELD field_line.name
+        EQ_LIT i"host"
+  CONST u64 0
+  EQ u64
+  CHECK no_framing_in_trailers
+  OUT
+  RET
+
+func 4 protocol server
+  LOOP
+    MORE
+    IF
+      then:
+        SCOPE 1
+          UNIT request_head -> u0
+          DELIVER u0
+          UREF u0
+          FIELD request_head.chunked
+          IF
+            then:
+              SCOPE 1
+                LOOP
+                  SCOPE 1
+                    UNIT chunk_line -> u1
+                    UREF u1
+                    FIELD chunk_line.size
+                    CONST u64 0
+                    EQ u64
+                    IF
+                      then:
+                        BREAK 3
+                      else:
+                    UREF u1
+                    FIELD chunk_line.size
+                    DATA
+                    DISCARD crlf
+                UNIT trailer_section -> u2
+                DELIVER u2
+                SIGNAL 0
+            else:
+              UREF u0
+              FIELD request_head.content_length
+              DATA
+              SIGNAL 0
+      else:
+        BREAK 2
+  RET
+
+func 5 rule field_line -> current record field_line
+  SCAN_SET [!#-'*+-.0-9A-Z^-z|~] more [!#-'*+-.0-9A-Z^-z|~] {1,256} field_line.name
+  LIT ":"
+  SCAN_SET [\t -~\x80-\xff] more [\t -~\x80-\xff] {0,16384} field_line.raw
+  LIT "\r\n"
+  GET up 0 field_line.raw
+  LTRIM [\t ]
+  RTRIM [\t ]
+  SET field_line.value
+  RET
+
+func 6 as #6 -> push
+  NUM base 10 more [0-9] {1,15}
+  RET
+
+func 7 rule chunk_ext -> current record chunk_ext
+  LIT ";"
+  SCAN_SET [!#-'*+-.0-9A-Z^-z|~] more [!#-'*+-.0-9A-Z^-z|~] {1,64} chunk_ext.name
+  REP [=] more [=] {0,1}
+    LIT "="
+    MARK
+    CALL 8 (rule chunk_ext_value)
+    SPAN
+    SET chunk_ext.value
+    PRESENT chunk_ext.has_value
+  RET
+
+func 8 rule chunk_ext_value
+  ALT depth 0
+    [!#-'*+-.0-9A-Z^-z|~]:
+      SCAN [!#-'*+-.0-9A-Z^-z|~] more [!#-'*+-.0-9A-Z^-z|~] {1,256}
+    ["]:
+      CALL 9 (rule quoted_string)
+  RET
+
+func 9 rule quoted_string
+  LIT "\""
+  REP [\t !#-~\x80-\xff] more [\t !#-~\x80-\xff] {0,-}
+    ALT depth 0
+      [\t !#-[\]-~\x80-\xff]:
+        SCAN [\t !#-[\]-~\x80-\xff] more [] {1,1}
+      [\\]:
+        LIT "\\"
+        SCAN [\t -~\x80-\xff] more [] {1,1}
+  LIT "\""
+  RET

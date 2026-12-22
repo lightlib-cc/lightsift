@@ -1,0 +1,150 @@
+func 0 unit file_header
+  PLACE record file_header
+  INT u32le
+  SET file_header.magic
+  GET up 0 file_header.magic
+  CONST u64 2712847316
+  EQ u64
+  IF
+    then:
+      CONST bool 1
+    else:
+      GET up 0 file_header.magic
+      CONST u64 2712812621
+      EQ u64
+  IF
+    then:
+      CONST bool 1
+    else:
+      GET up 0 file_header.magic
+      CONST u64 3569595041
+      EQ u64
+  IF
+    then:
+      CONST bool 1
+    else:
+      GET up 0 file_header.magic
+      CONST u64 1295823521
+      EQ u64
+  CHECK known_magic
+  GET up 0 file_header.magic
+  CONST u64 2712847316
+  EQ u64
+  IF
+    then:
+      CONST bool 1
+    else:
+      GET up 0 file_header.magic
+      CONST u64 2712812621
+      EQ u64
+  IF
+    then:
+      CONST u64 1
+    else:
+      CONST u64 2
+  SET file_header.byte_order
+  GET up 0 file_header.magic
+  CONST u64 2712812621
+  EQ u64
+  IF
+    then:
+      CONST bool 1
+    else:
+      GET up 0 file_header.magic
+      CONST u64 1295823521
+      EQ u64
+  SET file_header.nanoseconds
+  GET up 0 file_header.byte_order
+  INT u16(pop)
+  SET file_header.version_major
+  GET up 0 file_header.byte_order
+  INT u16(pop)
+  SET file_header.version_minor
+  GET up 0 file_header.version_major
+  CONST u64 2
+  EQ u64
+  IF
+    then:
+      GET up 0 file_header.version_minor
+      CONST u64 4
+      EQ u64
+    else:
+      CONST bool 0
+  CHECK version_2_4
+  GET up 0 file_header.byte_order
+  INT i32(pop)
+  SET file_header.thiszone
+  GET up 0 file_header.byte_order
+  INT u32(pop)
+  SET file_header.sigfigs
+  GET up 0 file_header.byte_order
+  INT u32(pop)
+  SET file_header.snaplen
+  GET up 0 file_header.byte_order
+  INT u32(pop)
+  SET file_header.network
+  GET up 0 file_header.network
+  CONST u64 65535
+  AND u64
+  SET file_header.link_type
+  OUT
+  RET
+
+func 1 unit record_header (3 args)
+  PLACE record record_header
+  PARAM 0
+  INT u32(pop)
+  SET record_header.ts_sec
+  PARAM 0
+  INT u32(pop)
+  SET record_header.ts_frac
+  PARAM 0
+  INT u32(pop)
+  SET record_header.incl_len
+  PARAM 0
+  INT u32(pop)
+  SET record_header.orig_len
+  GET up 0 record_header.ts_frac
+  PARAM 2
+  IF
+    then:
+      CONST u64 1000000000
+    else:
+      CONST u64 1000000
+  LT u64
+  CHECK fraction
+  GET up 0 record_header.incl_len
+  PARAM 1
+  LE u64
+  CHECK within_snaplen
+  GET up 0 record_header.incl_len
+  GET up 0 record_header.orig_len
+  LE u64
+  CHECK within_original
+  OUT
+  RET
+
+func 2 protocol capture
+  SCOPE 1
+    UNIT file_header -> u0
+    DELIVER u0
+    LOOP
+      MORE
+      IF
+        then:
+          SCOPE 1
+            UREF u0
+            FIELD file_header.byte_order
+            UREF u0
+            FIELD file_header.snaplen
+            UREF u0
+            FIELD file_header.nanoseconds
+            UNIT record_header -> u1
+            DELIVER u1
+            UREF u1
+            FIELD record_header.incl_len
+            DATA
+            SIGNAL 0
+        else:
+          BREAK 2
+  RET
