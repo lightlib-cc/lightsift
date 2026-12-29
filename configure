@@ -348,6 +348,29 @@ BUILDS="${BUILDS}build test-verify: run \$builddir/test_verify
 TARGETS="$TARGETS \$builddir/test_verify"
 TESTS="$TESTS test-verify"
 
+# --- The engine (ROADMAP 3.1) ---
+# src/engine.c builds in every mode, on the verifier. tests/test_engine.c
+# runs it against lsc's reference interpreter, in process, as test_verify
+# does: on lightc's tests/test.h, or on the C library under the sanitizers
+# in hosted mode.
+BUILDS="${BUILDS}build \$builddir/engine.o: cc src/engine.c
+build \$builddir/test_engine.o: cc tests/test_engine.c
+"
+if [ "$HOSTED" -eq 1 ]; then
+    BUILDS="${BUILDS}  cflags = \$cflags -DENGINE_HOSTED -Itools/lsc
+build \$builddir/test_engine: link \$builddir/test_engine.o \$builddir/engine.o$VERIFY_OBJS
+"
+else
+    BUILDS="${BUILDS}  cflags = \$cflags -I$LIGHTC/tests -Itools/lsc
+build \$builddir/test_engine: link \$builddir/test_engine.o \$builddir/engine.o$VERIFY_OBJS | $LIGHTC_LIB
+  libs = $LIGHTC_LIB
+"
+fi
+BUILDS="${BUILDS}build test-engine: run \$builddir/test_engine
+"
+TARGETS="$TARGETS \$builddir/test_engine"
+TESTS="$TESTS test-engine"
+
 # --- The compiled formats (ROADMAP 2.1) ---
 # lsc writes each format's .lsf, .lsf.c and .h into build/gen/, and each
 # .lsf.c compiles, its header with it: the header's _Static_asserts hold for

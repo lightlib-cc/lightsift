@@ -1338,7 +1338,7 @@ static void stacks_max(ls_verify_stacks *to, const uint32_t *c) {
 
 lc_result ls_verify(const void *compiled, size_t size, uint64_t layout_id, void *work, size_t work_size,
                     ls_verify_result *result) {
-    uint8_t *p = work, *end = (uint8_t *)work + work_size;
+    uint8_t *p = work, *end = work == NULL ? NULL : (uint8_t *)work + work_size;
     vf *f = work == NULL ? NULL : take(&p, end, sizeof *f);
     result->most = (ls_verify_stacks){ 0 };
     result->unit_count = result->protocol_count = 0;

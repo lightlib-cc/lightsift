@@ -4,9 +4,10 @@
 /*
  * lightsift: formats described as data, parsed by one verified engine.
  *
- * DRAFT. This is the API that docs/ designs. Nothing implements it yet, and
- * it will change until the engine exists (ROADMAP.md). It compiles against
- * lightc's headers, so programs can be written against it, as
+ * DRAFT. This is the API that docs/ designs. ls_format_load, ls_unit_needs
+ * and ls_parse are implemented (ROADMAP 3.1); nothing implements the rest
+ * yet, and it will change until the engine is done (ROADMAP.md). It compiles
+ * against lightc's headers, so programs can be written against it, as
  * examples/serve.c is.
  *
  * A program uses it in three steps:
@@ -81,14 +82,21 @@ typedef struct {
     uint64_t _private[24];
 } ls_format;
 
+/* Memory that's always enough for ls_format_load to check a compiled
+ * format of `size` bytes. */
+#define LS_FORMAT_WORK(size) ((size_t)(size) * 3 + ((size_t)256 << 10))
+
 /* Check `size` bytes of a compiled format with the verifier and make
  * `format` ready to use. `layout_id` is the <FORMAT>_LAYOUT_ID of the
  * generated header the program was built with, so that its structs describe
- * the values this format produces. Gives LC_ERR_BADMSG when the verifier
- * refuses the bytes, and LC_ERR_INVAL when the layout ids differ. */
+ * the values this format produces. The verifier works in the `work_size`
+ * bytes at `work`, which are free again once this returns; LS_FORMAT_WORK
+ * is always enough. Gives LC_ERR_BADMSG when the verifier refuses the
+ * bytes, LC_ERR_INVAL when the layout ids differ, and LC_ERR_NOMEM when
+ * `work` is too small. */
 [[nodiscard]]
 lc_result ls_format_load(ls_format *format, const void *compiled, size_t size,
-                         uint64_t layout_id);
+                         uint64_t layout_id, void *work, size_t work_size);
 
 /* The most memory and window a unit or protocol can need: what ls_start and
  * ls_parse must be given so that no input fails with LS_REASON_MEMORY. */
