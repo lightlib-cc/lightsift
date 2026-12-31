@@ -296,8 +296,9 @@ build test-hosted: run \$builddir/hosted
     TESTS="test-hosted test-lsc-cases test-corpus"
 else
     # lsc on lightc; its suite on lightc's tests/test.h; the examples, when
-    # the tree has them, which compile but don't link yet: nothing
-    # implements the API.
+    # the tree has them, which compile. examples/serve.c also links, on the
+    # header and compiled format lsc writes, where lsc runs, and
+    # tests/serve.sh drives it.
     LIB_OBJS=""
     for f in $LSC_LIB; do
         LIB_OBJS="$LIB_OBJS \$builddir/lsc/$f.o"
@@ -312,13 +313,26 @@ build \$builddir/test_lsc: link \$builddir/test_lsc.o$LIB_OBJS | $LIGHTC_LIB
 build test-lsc-unit: run \$builddir/test_lsc
 "
     TARGETS="\$builddir/lsc/lsc \$builddir/test_lsc \$builddir/header.o"
+    TESTS="test-lsc-unit test-lsc-cases test-corpus"
+    SERVE=0
+    [ -f examples/serve.c ] && [ "$ARCH" = "$(uname -m)" ] && SERVE=1
     for f in examples/*.c; do
         [ -f "$f" ] || continue
+        [ "$f" = examples/serve.c ] && [ "$SERVE" -eq 1 ] && continue
         BUILDS="${BUILDS}build \$builddir/${f%.c}.o: cc $f
 "
         TARGETS="$TARGETS \$builddir/${f%.c}.o"
     done
-    TESTS="test-lsc-unit test-lsc-cases test-corpus"
+    if [ "$SERVE" -eq 1 ]; then
+        BUILDS="${BUILDS}build \$builddir/examples/serve.o: cc examples/serve.c | \$builddir/gen/http1.h
+  cflags = -I\$builddir/gen \$cflags
+build \$builddir/examples/serve: link \$builddir/examples/serve.o \$builddir/gen/http1.lsf.o \$builddir/engine.o \$builddir/verify.o | $LIGHTC_LIB
+  libs = $LIGHTC_LIB
+build test-serve: serve | \$builddir/examples/serve tests/serve.sh
+"
+        TARGETS="$TARGETS \$builddir/examples/serve"
+        TESTS="$TESTS test-serve"
+    fi
 fi
 
 # --- The verifier (ROADMAP 2.2) ---
@@ -425,6 +439,11 @@ rule lsc_cases
 rule corpus
   command = sh tests/corpus/run.sh \$builddir/lsc/lsc
   description = TEST tests/corpus
+
+# examples/serve, driven over stdin and stdout.
+rule serve
+  command = sh tests/serve.sh \$builddir/examples/serve
+  description = TEST examples/serve
 
 build \$builddir/header.o: cc tests/header.c
 $BUILDS$LIGHTC_EDGES

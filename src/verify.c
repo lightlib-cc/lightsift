@@ -981,7 +981,9 @@ static bool step(vf *f, const insn *in) {
         return cpush(f, C_DELIM, 0);
     case LSF_OP_UNTIL:    return cpop(f, BIT(C_DELIM)) && push(f, V_SPAN);
     case LSF_OP_DATA_UNTIL:
-    case LSF_OP_SKIP_UNTIL: return cpop(f, BIT(C_DELIM));
+    case LSF_OP_SKIP_UNTIL:
+        if (s->live) note(f, 1);      /* the region its search ends, while it passes bytes */
+        return cpop(f, BIT(C_DELIM));
 
     case LSF_OP_PLACE:
         NEED(in->at == f->start && f->must_place && x == f->place, SHAPES);

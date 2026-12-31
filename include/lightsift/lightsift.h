@@ -4,11 +4,10 @@
 /*
  * lightsift: formats described as data, parsed by one verified engine.
  *
- * DRAFT. This is the API that docs/ designs. ls_format_load, ls_unit_needs
- * and ls_parse are implemented (ROADMAP 3.1); nothing implements the rest
- * yet, and it will change until the engine is done (ROADMAP.md). It compiles
- * against lightc's headers, so programs can be written against it, as
- * examples/serve.c is.
+ * DRAFT. This is the API that docs/ designs. Loading, ls_parse and the
+ * stream calls are implemented (ROADMAP 3.1, 3.2); emitting isn't yet, and
+ * the API will change until the engine is done (ROADMAP.md). It compiles
+ * against lightc's headers, as examples/serve.c shows.
  *
  * A program uses it in three steps:
  *
@@ -102,11 +101,12 @@ lc_result ls_format_load(ls_format *format, const void *compiled, size_t size,
  * ls_parse must be given so that no input fails with LS_REASON_MEMORY. */
 typedef struct {
     size_t memory;
-    size_t window;   /* 0 for a unit parsed by ls_parse */
+    size_t window;   /* for ls_start; ls_parse takes none */
 } ls_needs;
 
-/* What `unit` of `format` needs at most, for ls_parse. Gives LC_ERR_INVAL
- * for a unit that doesn't exist. */
+/* What `unit` of `format` needs at most, for ls_parse, or for ls_start with
+ * LS_START_UNIT, whose window is its limit and one byte more. Gives
+ * LC_ERR_INVAL for a unit that doesn't exist. */
 [[nodiscard]]
 lc_result ls_unit_needs(const ls_format *format, uint32_t unit, ls_needs *needs);
 
@@ -151,7 +151,7 @@ void ls_error_describe(const ls_format *format, const ls_error *error, lc_format
 
 /* What ls_step stopped for: ls_event's kind. */
 enum {
-    LS_NEED_INPUT = 1,  /* read into ls_input's room and ls_commit, or ls_finish_input */
+    LS_NEED_INPUT = 1,  /* read into ls_input's room, never empty then, and ls_commit; or ls_finish_input */
     LS_VALUE,           /* a unit's value, from `deliver` */
     LS_DATA,            /* streamed bytes, from `data` */
     LS_SIGNAL,          /* a `signal` of the protocol */
@@ -164,26 +164,50 @@ enum {
 typedef struct {
     uint32_t    kind;    /* LS_NEED_INPUT ... LS_ERROR */
     uint32_t    id;      /* LS_VALUE, LS_RELEASE: the unit. LS_SIGNAL: the signal */
-    const void *value;   /* LS_VALUE, LS_RELEASE: the value, a struct of the generated header */
-    ls_bytes    data;    /* LS_DATA: the bytes, valid until the next ls_step */
+    const void *value;   /* LS_VALUE, LS_RELEASE: the value, valid until its LS_RELEASE */
+    ls_bytes    data;    /* LS_DATA: the bytes, in the window, valid until the next ls_step */
 } ls_event;
 
-/* The state of one parse of a stream. Its contents are private, and it
- * holds no pointer into the C stack, so it can be moved between calls. */
+/* The state of one parse of a stream: a pointer to the engine, which lives
+ * at the start of the memory ls_start was given. It holds no pointer into
+ * the C stack, so it can be moved between calls. */
 typedef struct {
     uint64_t _private[48];
 } ls_state;
 
+/* Or'd into ls_start's `protocol`, it names a unit to read as a stream by
+ * itself: its value comes as one LS_VALUE once the input has ended, then
+ * LS_DONE, as ls_parse would give it. */
+#define LS_START_UNIT 0x80000000u
+
 /* Start parsing a stream with `protocol` of `format`, passing the
  * `arg_count` arguments at `args` (NULL and 0 for a protocol without
- * parameters). The engine keeps its stacks, the values it builds and copies
- * of the byte arguments in the `memory_size` bytes at `memory`, and the
- * input in the `window_size` bytes at `window`. Both stay the engine's
- * until the parse is done with. ls_protocol_needs gives how much of each is
- * enough for any input, to which the memory adds the byte arguments'
- * lengths. Gives LC_ERR_INVAL for a protocol that doesn't exist or
- * arguments that don't match its parameters, and LC_ERR_NOMEM when the
- * memory can't hold the engine's stacks, which the verifier sized. */
+ * parameters). The engine keeps itself, its stacks, the values it builds
+ * and copies of the byte arguments in the `memory_size` bytes at `memory`,
+ * and the input in the `window_size` bytes at `window`. Both stay the
+ * engine's until the parse is done with: the caller's own buffers it never
+ * points into. ls_protocol_needs gives how much of each is enough for any
+ * input, to which the memory adds the byte arguments' lengths. Gives
+ * LC_ERR_INVAL for a protocol that doesn't exist, arguments that don't
+ * match its parameters or no window, and LC_ERR_NOMEM when the memory
+ * can't hold the engine's stacks, which the verifier sized.
+ *
+ * The window holds the bytes of the unit being read, those of the units a
+ * `let` binds until their block ends, and those `data until` holds back:
+ * the last bytes passed that could start its delimiter, fewer than its
+ * length, which is 255 at most. Bytes before those are dropped by moving
+ * the rest down, which happens only in the ls_step that gives
+ * LS_NEED_INPUT, and only between units; so a value's spans stay put until
+ * its LS_RELEASE. LS_NEED_INPUT always leaves room in the window for a
+ * byte: where the parse needs one the window has no room for, ls_step
+ * fails with LS_REASON_LIMIT instead, as for a unit past its limit; with
+ * ls_protocol_needs' window, or ls_unit_needs' for a unit alone, no input
+ * makes it. A peer that sends `data until`'s delimiter but for its
+ * last byte, one byte at a time, has what it sent passed on as LS_DATA as
+ * it comes, but those last bytes; a unit's delimiter so sent fails with
+ * LS_REASON_LIMIT at its limit. Either way the window's bytes and the
+ * steps per byte stay bounded. Offsets count from the stream's start in 64
+ * bits: a stream that would pass 2^64 - 1 bytes fails with LS_REASON_LIMIT. */
 [[nodiscard]]
 lc_result ls_start(ls_state *state, const ls_format *format, uint32_t protocol,
                    const ls_arg *args, uint32_t arg_count,
@@ -191,24 +215,30 @@ lc_result ls_start(ls_state *state, const ls_format *format, uint32_t protocol,
                    uint8_t *window, size_t window_size);
 
 /* The room in the window for the next bytes of input: read(2), recv or
- * lio_read straight into it, then call ls_commit. It is empty only while a
- * unit fills the whole window, which then fails with LS_REASON_LIMIT. */
+ * lio_read straight into it, then call ls_commit. After LS_NEED_INPUT it
+ * holds a byte at least; it is empty only once the input has ended or the
+ * parse is over. */
 ls_space ls_input(ls_state *state);
 
 /* Say that `count` bytes, at most the length ls_input gave, were written at
- * the start of its room. */
+ * the start of its room; more counts as that length. They are the engine's
+ * from then on: the caller keeps nothing of the input between calls. After
+ * ls_finish_input, or once the parse is over, it does nothing. */
 void ls_commit(ls_state *state, size_t count);
 
 /* Copy as many of the `length` bytes at `bytes` as fit into the window and
- * commit them, returning how many that was. For input that is already in
- * memory elsewhere, and for tests that feed one byte at a time. */
+ * commit them, returning how many that was; the caller may then drop them.
+ * For input that is already in memory elsewhere, and for tests that feed
+ * one byte at a time. */
 size_t ls_feed(ls_state *state, const void *bytes, size_t length);
 
 /* Say that the input has ended: no bytes will follow those committed. */
 void ls_finish_input(ls_state *state);
 
-/* Run the parse until the next event. After LS_DONE it returns LS_DONE
- * again, and after LS_ERROR, LS_ERROR (docs/guarantees.md, G7). */
+/* Run the parse until the next event. However the input is cut into
+ * pieces, the events are the same, but that LS_DATA can come in more
+ * pieces (docs/guarantees.md, G4). After LS_DONE it returns LS_DONE again,
+ * and after LS_ERROR, LS_ERROR (G7). */
 [[nodiscard]]
 ls_event ls_step(ls_state *state);
 

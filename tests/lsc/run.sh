@@ -252,5 +252,19 @@ printf 'unit u limit 2^40 = { [a]{0,4294967295}; ";"; };\n' > "$tmp/count.lss"
 expect_error "a count the compiled format can't hold" 1 \
     "$tmp/count.lss:1:29: error: a count bound past 2^32-2: *" "$lsc" --code "$tmp/count.lss"
 
+# The reference interpreter: an if over a void body, held as a field, is
+# a bool of whether it ran.
+printf 'unit u limit 4 = { n: u8; seen: if (n > 1) "x"; };\n' > "$tmp/if.lss"
+for input in '\002x' '\001'; do
+    checks=$((checks + 1))
+    printf "$input" > "$tmp/if.in"
+    want=true
+    [ "$input" = '\001' ] && want=false
+    if ! "$lsc" --run "$tmp/if.lss" u "$tmp/if.in" > "$tmp/out" 2>&1 || ! grep -q "seen: $want" "$tmp/out"; then
+        fail "an if over a void body, held: not seen: $want"
+        sed 's/^/    /' "$tmp/out"
+    fi
+done
+
 echo "lsc: $((checks - failures)) of $checks checks passed"
 [ $failures -eq 0 ]

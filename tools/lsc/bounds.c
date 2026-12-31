@@ -38,8 +38,9 @@
  * at most its limit, and at most the most bytes it can consume and one
  * more. A protocol holds the bytes of each unit it holds, and each search
  * open looks ahead of what's read, for as long as its delimiter, less a
- * byte. The window to give a protocol adds the largest unit again: the room
- * that keeps the engine from sliding bytes down at every unit.
+ * byte. The window to give a protocol adds the largest limit of a unit it
+ * runs: the room that keeps the engine from sliding bytes down at every
+ * unit, which it sizes by the limits of the units it has started.
  *
  * Examinations. A byte is examined once by the unit that reads it, and once
  * by each search that looks at it: an until inside a unit, a region's
@@ -1616,7 +1617,7 @@ static void statement_bounds(bb *b, walk *w, const lsc_decl *p, const params *ps
         const lsc_decl *u = s->decl;
         w->memory = most_of(w->memory, add_far(*memory, s->kind == LSC_S_LET ? u->memory : u->skipped));
         w->window = most_of(w->window, add_far(*pinned, add_far(u->window, ahead)));
-        w->room = most_of(w->room, u->window);
+        w->room = most_of(w->room, u->expr->folded);  /* its limit: the engine knows no less of it */
         w->examined = most_of(w->examined, searches + u->examined + w->tail);
         if (s->kind == LSC_S_LET) {
             uint64_t bytes = u->pinned;

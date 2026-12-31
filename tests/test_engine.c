@@ -362,6 +362,9 @@ static bool disagree(const char *why, const uint8_t *input, size_t length) {
     return false;
 }
 
+static bool same_error(const lsc_fault *f, const ls_error *e, int32_t error_code, const uint8_t *input,
+                       size_t length);
+
 /* Parses `length` bytes with both and compares what they give. */
 static bool both(const uint8_t *bytes, size_t length) {
     if (length > INPUT_ROOM) return true;
@@ -404,6 +407,16 @@ static bool both(const uint8_t *bytes, size_t length) {
         return true;
     }
     errors++;
+    return same_error(&fault, &error, r.error, input, length);
+}
+
+/* Whether the engine's error is lsc's: code, reason, offset, unit, rule,
+ * and for CHECK the check, its number and its CHECK record. */
+static bool same_error(const lsc_fault *f, const ls_error *e, int32_t error_code, const uint8_t *input,
+                       size_t length) {
+    lsc_fault fault = *f;
+    ls_error error = *e;
+    lc_result_ptr r = { .error = error_code };
     bool msgsize = fault.reason == LSC_REASON_LIMIT || fault.reason == LSC_REASON_COUNT;
     int32_t code = fault.reason == LSC_REASON_MEMORY ? LC_ERR_NOMEM : msgsize ? LC_ERR_MSGSIZE : LC_ERR_BADMSG;
     if (r.error != code || error.error != code) return disagree("error codes", input, length);
@@ -461,7 +474,7 @@ static void cuts(const uint8_t *input, size_t length) {
 
 static uint8_t changed[INPUT_ROOM];
 
-static void changes(const uint8_t *input, size_t length) {
+static void changes(const uint8_t *input, size_t length, bool (*run)(const uint8_t *, size_t)) {
     if (length > 65536) return;
     for (int round = 0; round < INPUT_ROUNDS; round++) {
         size_t n = length;
@@ -485,7 +498,7 @@ static void changes(const uint8_t *input, size_t length) {
                 break;
             }
         }
-        both(changed, n);
+        run(changed, n);
         changed_runs++;
     }
 }
@@ -502,16 +515,22 @@ static const char *const dirs[] = { "tests/corpus/constructs", "tests/corpus/ema
 
 static uint32_t units_tested, inputs_tested;
 static bool deep, own;   /* cuts and changes too, of the inputs of the unit's own directory */
+static bool streaming;   /* each input through the splitting suite instead, protocols too */
+static void splits(const uint8_t *input, size_t length);
 
 static void each_input(const char *path) {
     uint8_t *input;
     size_t length;
     if (!read_file(path, &input, &length)) return;
     inputs_tested++;
-    both(input, length);
-    if (deep && own) {
-        cuts(input, length);
-        changes(input, length);
+    if (streaming) {
+        splits(input, length);
+    } else {
+        both(input, length);
+        if (deep && own) {
+            cuts(input, length);
+            changes(input, length, both);
+        }
     }
     free_file(input);
 }
@@ -596,7 +615,7 @@ static void each_args_input(const char *path) {
 static void corpus(const char *dir) {
     for (uint32_t i = 0; i < program.decl_count; i++) {
         unit = program.decls[i];
-        if (unit->kind != LSC_D_UNIT) continue;
+        if (unit->kind != LSC_D_UNIT && !(streaming && unit->kind == LSC_D_PROTOCOL)) continue;
         unit_number = number_of(unit);
         units_tested++;
         arg_count = 0;
@@ -676,6 +695,348 @@ void test_cuts_and_changes(void) {
     TEST_ASSERT(cut_runs > 10000 && changed_runs > 1000);
 }
 
+/* --- Streams ------------------------------------------------------------------ */
+
+/* The splitting suite (docs/testing.md, Splitting; ROADMAP 3.2). Every unit,
+ * read alone with ls_start, and every protocol, over each input of the
+ * corpus that corpus() gives it, is fed whole; split in two at each place
+ * (every one up to SPLIT_EVERY bytes, past that the first and last 64 and
+ * 32 between, past 8 KiB the first and last 4 and 8 between, and past 64
+ * KiB none, whose values take seconds to write out); one byte at a time;
+ * and in pieces of random sizes. Each must
+ * give the events lsc's interpreter gives for the whole input: the same
+ * values, releases and signals, and the same bytes passed on, in the same
+ * order, with runs of LS_DATA merged; and the same verdict and error. The
+ * inputs of its own directory up to 8 KiB are also changed a few bytes at a
+ * time and fed in random pieces. Each piece is fed from a block that ends at a
+ * guard page, and the window and the memory end at one too. */
+
+#ifndef SPLIT_EVERY
+#define SPLIT_EVERY 1024
+#endif
+#ifndef SPLIT_ROUNDS
+#define SPLIT_ROUNDS 4
+#endif
+#define WINDOW_ROOM ((size_t)16 << 20)
+static uint8_t *window_end, *feed_end;   /* the window; the pieces fed, each copied to its end */
+static ls_state stream;
+static uint64_t streams, split_points, stream_events, stream_values, stream_errors, small_streams, small_limits;
+
+/* How a run cuts its input into pieces. */
+enum { WHOLE, SPLIT, BYTES, RANDOM };
+
+/* Where the piece that starts at `fed` ends. */
+static size_t piece_end(uint32_t how, size_t at, size_t fed, size_t length) {
+    size_t end = how == WHOLE ? length : how == SPLIT ? (fed < at ? at : length)
+               : how == BYTES ? fed + 1 : fed + 1 + (size_t)(next_random() % (next_random() % 4 == 0 ? 4096 : 16));
+    return end < length ? end : length;
+}
+
+/* An event as text, the same for both: a value as lsc_dump_event writes it,
+ * a release the same after an R, a signal by name, and each run of DATA as
+ * its bytes; kind 0 ends a run. */
+typedef struct {
+    writing w;
+    bool    in_data;
+    const uint8_t *input;
+} events_text;
+
+static void event_text(events_text *t, uint32_t kind, const lsc_decl *u, const void *value, lsc_bytes signal,
+                       const uint8_t *data, size_t length) {
+    lsc_sink sink = { write_text, &t->w };
+    if (kind == LS_DATA) {
+        if (!t->in_data) write_text(&t->w, (const uint8_t *)"data:", 5);
+        t->in_data = true;
+        write_text(&t->w, data, length);
+        stream_events++;
+        return;
+    }
+    if (t->in_data) write_text(&t->w, (const uint8_t *)"\n", 1);
+    t->in_data = false;
+    if (kind == 0) return;
+    stream_events++;
+    if (kind == LS_RELEASE) write_text(&t->w, (const uint8_t *)"R", 1);
+    if (kind == LS_VALUE || kind == LS_RELEASE) {
+        lsc_event e = { .kind = LSC_EV_VALUE, .unit = u, .value = value };
+        lsc_dump_event(&e, NULL, 0, &sink);
+        stream_values += kind == LS_VALUE;
+    } else {
+        write_text(&t->w, (const uint8_t *)"signal ", 7);
+        write_text(&t->w, signal.data, signal.length);
+        write_text(&t->w, (const uint8_t *)"\n", 1);
+    }
+}
+
+static void reference_event(void *context, const lsc_event *e) {
+    events_text *t = context;
+    uint32_t kind = e->kind == LSC_EV_VALUE ? LS_VALUE : e->kind == LSC_EV_RELEASE ? LS_RELEASE
+                  : e->kind == LSC_EV_SIGNAL ? LS_SIGNAL : e->kind == LSC_EV_DATA ? LS_DATA : 0;
+    event_text(t, kind, e->unit, e->value, e->signal, kind == LS_DATA ? t->input + e->offset : NULL,
+               (size_t)e->length);
+}
+
+/* The unit numbered `id`, and the signal. */
+static const lsc_decl *unit_decl(uint32_t id) {
+    for (uint32_t i = 0; i < program.decl_count; i++) {
+        if (program.decls[i]->kind == LSC_D_UNIT && id-- == 0) return program.decls[i];
+    }
+    return NULL;
+}
+
+static lsc_bytes signal_name(uint32_t id) {
+    const lsc_name *n = program.signals;
+    while (n != NULL && id-- > 0) n = n->next;
+    return n != NULL ? n->name : (lsc_bytes){ 0 };
+}
+
+/* What lsc's interpreter gave for the whole input. */
+static uint8_t ref_ran;
+static lsc_fault ref_fault;
+static size_t ref_text;
+
+/* Feeds the input to a stream in the pieces `how` cuts, each copied to a
+ * block that ends at a guard page, stepping it until it ends; its events
+ * must be the reference's. */
+static bool split_run(const uint8_t *input, size_t length, uint32_t how, size_t at, size_t window) {
+    ls_needs needs;
+    bool alone = unit->kind == LSC_D_UNIT;
+    lc_result r = alone ? ls_unit_needs(&one.format, unit_number, &needs)
+                        : ls_protocol_needs(&one.format, unit_number, &needs);
+    if (lc_is_err(r)) return disagree("no needs", input, length);
+    size_t size = needs.memory + 16 * 520;          /* and the byte arguments' */
+    if (needs.window > WINDOW_ROOM || size > MEMORY_ROOM) return true;
+    bool small = window != 0 && window < needs.window;      /* LIMIT is then allowed */
+    window = small ? window : needs.window;
+    r = ls_start(&stream, &one.format, alone ? unit_number | LS_START_UNIT : unit_number, ls_args, arg_count,
+                 memory_end - size, size, window_end - window, window);
+    if (lc_is_err(r)) return disagree("ls_start refuses it", input, length);
+    streams++;
+    small_streams += small;
+    events_text t = { .w = { .text = text_a, .compare = true } };
+    size_t fed = 0, from = 0, end = 0;
+    const uint8_t *piece = NULL;
+    bool finished = false;
+    for (uint64_t steps = 0;; steps++) {
+        if (steps > 64 * (uint64_t)length + 100000) return disagree("steps without end", input, length);
+        ls_event e = ls_step(&stream);
+        switch (e.kind) {
+        case LS_NEED_INPUT:
+            /* Waiting means room for a byte, until the input has ended. */
+            if (finished) return disagree("waits after the input's end", input, length);
+            if (ls_input(&stream).length == 0) return disagree("waits with no room in the window", input, length);
+            if (fed == length) {
+                ls_finish_input(&stream);
+                finished = true;
+                continue;
+            }
+            if (fed == end) {           /* the next piece, in a block of its own */
+                from = fed;
+                end = piece_end(how, at, fed, length);
+                piece = feed_end - (end - from);
+                copy((uint8_t *)piece, input + from, end - from);
+            }
+            {
+                size_t n = ls_feed(&stream, piece + (fed - from), end - fed);
+                if (n == 0) return disagree("no room for input it waits for", input, length);
+                fed += n;
+            }
+            continue;
+        case LS_VALUE:
+        case LS_RELEASE:
+            event_text(&t, e.kind, unit_decl(e.id), e.value, (lsc_bytes){ 0 }, NULL, 0);
+            continue;
+        case LS_SIGNAL:
+            event_text(&t, e.kind, NULL, NULL, signal_name(e.id), NULL, 0);
+            continue;
+        case LS_DATA:
+            if (e.data.length == 0 || e.data.data < window_end - window || e.data.data + e.data.length > window_end) {
+                return disagree("data outside the window", input, length);
+            }
+            event_text(&t, e.kind, NULL, NULL, (lsc_bytes){ 0 }, e.data.data, e.data.length);
+            continue;
+        default:
+            break;
+        }
+        event_text(&t, 0, NULL, NULL, (lsc_bytes){ 0 }, NULL, 0);
+        ls_error error = ls_last_error(&stream);
+        if (small && e.kind == LS_ERROR && error.reason == LS_REASON_LIMIT) {
+            small_limits++;     /* what it gave before is the reference's */
+            return (!t.w.full && !t.w.differs && t.w.length <= ref_text) || disagree("events before LIMIT", input, length);
+        }
+        said_reason = ref_ran == LSC_EV_ERROR ? ref_fault.reason : 0;
+        said_offset = (uint32_t)ref_fault.offset;
+        got_reason = e.kind == LS_ERROR ? error.reason : 0;
+        got_offset = (uint32_t)error.offset;
+        if (e.kind != LS_DONE && e.kind != LS_ERROR) return disagree("an event that isn't one", input, length);
+        if (ls_step(&stream).kind != e.kind) return disagree("a step after the end", input, length);
+        if (t.w.full || t.w.differs || t.w.length != ref_text) return disagree("events", input, length);
+        if ((e.kind == LS_DONE) != (ref_ran == LSC_EV_DONE)) {
+            return disagree(e.kind == LS_DONE ? "only lsc fails" : "only the stream fails", input, length);
+        }
+        if (e.kind == LS_DONE) return error.error == 0 || disagree("an error when done", input, length);
+        stream_errors++;
+        return same_error(&ref_fault, &error, error.error, input, length);
+    }
+}
+
+/* The window the unit or protocol running needs, or 0. */
+static size_t needs_window(void) {
+    ls_needs needs;
+    lc_result r = unit->kind == LSC_D_UNIT ? ls_unit_needs(&one.format, unit_number, &needs)
+                                           : ls_protocol_needs(&one.format, unit_number, &needs);
+    return lc_is_err(r) ? 0 : needs.window;
+}
+
+/* lsc's interpreter over the whole input, the text of its events into text_a. */
+static bool reference(const uint8_t *input, size_t length) {
+    lsc_memory memory;
+    events_text t = { .w = { .text = text_a }, .input = input };
+    lsc_events events = { reference_event, &t };
+    lsc_memory_init(&memory, run_block, RUN_SIZE);
+    uint64_t counted = stream_events, valued = stream_values;
+    ref_ran = lsc_run(&program, unit, lsc_args, arg_count, input, length, true, &memory, &events, &ref_fault, NULL);
+    event_text(&t, 0, NULL, NULL, (lsc_bytes){ 0 }, NULL, 0);
+    stream_events = counted;
+    stream_values = valued;
+    ref_text = t.w.length;
+    if (ref_ran == 0) return disagree(ref_fault.internal, input, length);
+    return !t.w.full || disagree("events too long to compare", input, length);
+}
+
+/* An input changed, in pieces of random sizes. */
+static bool split_changed(const uint8_t *input, size_t length) {
+    return reference(input, length) && split_run(input, length, RANDOM, 0, 0);
+}
+
+static void splits(const uint8_t *input, size_t length) {
+    if (length > INPUT_ROOM || !reference(input, length)) return;
+    bool big = length > 8192, huge = length > 65536;
+    size_t edge = length <= SPLIT_EVERY ? length : big ? 4 : 64;
+    size_t step = length <= SPLIT_EVERY ? 1 : (length - 2 * edge) / (big ? 8 : 32);
+    bool ok = split_run(input, length, WHOLE, 0, 0) && split_run(input, length, BYTES, 0, 0);
+    for (size_t k = 1; ok && k < length && !huge; k += k < edge || k + edge >= length ? 1 : step) {
+        ok = split_run(input, length, SPLIT, k, 0);
+        split_points++;
+    }
+    for (int round = 0; ok && round < (big ? 1 : SPLIT_ROUNDS); round++) ok = split_run(input, length, RANDOM, 0, 0);
+    size_t window = needs_window();     /* and in windows smaller than it needs */
+    for (size_t w = window / 2; ok && !huge && w > 0; w = w > 64 ? 64 : w > 2 ? 2 : 0) {
+        ok = split_run(input, length, RANDOM, 0, w);
+    }
+    if (ok && deep && own && !big) changes(input, length, split_changed);
+}
+
+/* Every unit and protocol of sources[first] to sources[last - 1] over the
+ * corpus, in pieces. */
+static void split_corpus(size_t first, size_t last, uint64_t seed) {
+    units_tested = inputs_tested = 0;
+    parses = values = errors = checks = disagreements = cut_runs = changed_runs = 0;
+    streams = split_points = stream_events = stream_values = stream_errors = small_streams = small_limits = 0;
+    streaming = deep = true;
+    rng_state = seed;
+    say("  random pieces from seed ");
+    print_number(seed);
+    say("\n");
+    for (size_t f = first; f < last; f++) {
+        TEST_REQUIRE(lower_file(sources[f], &one));
+        corpus(dirs[f]);
+        say("  ");
+        say(sources[f]);
+        say(": streams so far ");
+        print_number(streams);
+        say("\n");
+    }
+    streaming = false;
+    say("  units and protocols ");
+    print_number(units_tested);
+    say(", inputs ");
+    print_number(inputs_tested);
+    say(", streams ");
+    print_number(streams);
+    say(" (split points ");
+    print_number(split_points);
+    say(", changed ");
+    print_number(changed_runs);
+    say(", in undersized windows ");
+    print_number(small_streams);
+    say(" of which LIMIT ");
+    print_number(small_limits);
+    say("), events compared ");
+    print_number(stream_events);
+    say(" (values ");
+    print_number(stream_values);
+    say("), errors compared ");
+    print_number(stream_errors);
+    say(", disagreements ");
+    print_number(disagreements);
+    say("\n");
+    TEST_ASSERT_EQ(disagreements, 0u);
+    TEST_ASSERT(streams > 1000 && stream_values > 0 && stream_errors > 0);
+}
+
+/* The formats with protocols, and the constructs. */
+void test_splits(void) { split_corpus(0, 3, 0x243f6a8885a308d3u); }
+
+/* The rest. */
+void test_splits_more(void) { split_corpus(3, SOURCE_COUNT, 0x13198a2e03707344u); }
+
+/* Windows of every size, from one byte to what ls_protocol_needs says, for
+ * protocols that search for a delimiter as bytes come: `run until` over a
+ * unit, and `data until` and `skip until` outside one, with the delimiter
+ * split at every place. Each stream must end within the step bound, wait
+ * only with room in the window, and give the reference's events, or fail
+ * with LIMIT after a prefix of them. */
+static const char small_source[] =
+    "unit word limit 9 = { w: span([a-z]{1,8}); \";\"; };\n"
+    "unit mark limit 3 = \"-E;\";\n"
+    "protocol inner { while (more) { let w = word; deliver w; } }\n"
+    "protocol outer {\n"
+    "  run inner until(\"-E;\");\n"
+    "  skip mark;\n"
+    "  data until(\"-E;\");\n"
+    "  skip mark;\n"
+    "  skip until(\"-E;\");\n"
+    "  skip mark;\n"
+    "  data_to_end;\n"
+    "}\n";
+static const char *const small_inputs[] = {
+    "abc;d;-E;xy-E;q-E;z", "abcdefgh;-E;-x-E;-E;", "-E;-E;-E;", "ab;cd-E;", "abcd-x;-E;", "abcdef;-", "ab;-E;-E-",
+};
+
+void test_small_windows(void) {
+    TEST_REQUIRE(lower((const uint8_t *)small_source, sizeof small_source - 1, &one) && !lc_is_err(load(&one)));
+    streams = small_streams = small_limits = disagreements = 0;
+    rng_state = 0x452821e638d01377u;
+    arg_count = 0;
+    for (uint32_t i = 0; i < program.decl_count; i++) {
+        unit = program.decls[i];
+        if (unit->kind != LSC_D_UNIT && unit->kind != LSC_D_PROTOCOL) continue;
+        unit_number = number_of(unit);
+        size_t window = needs_window();
+        for (size_t k = 0; k < sizeof small_inputs / sizeof small_inputs[0]; k++) {
+            const uint8_t *input = (const uint8_t *)small_inputs[k];
+            size_t length = length_of(small_inputs[k]);
+            if (!reference(input, length)) continue;
+            for (size_t w = 1; w <= window && w <= 4096; w++) {
+                for (size_t at = 1; at < length && split_run(input, length, SPLIT, at, w); at++) continue;
+                split_run(input, length, BYTES, 0, w);
+                split_run(input, length, RANDOM, 0, w);
+            }
+        }
+    }
+    say("  streams ");
+    print_number(streams);
+    say(" (undersized ");
+    print_number(small_streams);
+    say(", LIMIT ");
+    print_number(small_limits);
+    say("), disagreements ");
+    print_number(disagreements);
+    say("\n");
+    TEST_ASSERT_EQ(disagreements, 0u);
+    TEST_ASSERT(small_streams > 0 && small_limits > 0);
+}
+
 /* --- lsc's own test formats ------------------------------------------------------ */
 
 /* How many inputs each unit gets: -DRANDOM_ROUNDS=100000 for a longer search. */
@@ -694,10 +1055,7 @@ static void random_inputs(const char *path) {
     sources_tested++;
     for (uint32_t i = 0; i < program.decl_count; i++) {
         unit = program.decls[i];
-        /* lsc's interpreter faults on `if (c)` over a void body held as a
-         * field (ROADMAP 2.1, open), which regions_unit has. */
-        bool faults = unit->name.length == 12 && same_bytes(unit->name.data, (const uint8_t *)"regions_unit", 12);
-        if (unit->kind != LSC_D_UNIT || faults) continue;
+        if (unit->kind != LSC_D_UNIT) continue;
         unit_number = number_of(unit);
         units_tested++;
         for (int round = 0; round < RANDOM_ROUNDS; round++) {
@@ -793,7 +1151,52 @@ void test_api(void) {
 #define ENGINE_ROUNDS 300
 #endif
 
-static uint64_t hostile_parses, hostile_kept;
+static uint64_t hostile_parses, hostile_kept, hostile_streams;
+
+/* Unit or protocol `id` of the changed format, `start` LS_START_UNIT for a
+ * unit, over `length` bytes at `input` in pieces of random sizes: it must
+ * end, with LS_DONE or an error that makes sense, within a bounded number
+ * of steps, and touch no memory but what it was given. */
+static void hostile_stream(uint32_t id, uint32_t start, const uint8_t *input, size_t length) {
+    ls_needs needs;
+    lc_result r = start != 0 ? ls_unit_needs(&bad.format, id, &needs) : ls_protocol_needs(&bad.format, id, &needs);
+    if (lc_is_err(r)) return;
+    size_t size = needs.memory < MEMORY_ROOM ? needs.memory : MEMORY_ROOM;
+    size_t room = needs.window < WINDOW_ROOM ? needs.window : WINDOW_ROOM;
+    if (lc_is_err(ls_start(&stream, &bad.format, id | start, NULL, 0, memory_end - size, size, window_end - room,
+                           room))) {
+        return;
+    }
+    hostile_streams++;
+    size_t fed = 0;
+    for (uint64_t steps = 0;; steps++) {
+        if (steps > 16 * (uint64_t)length + 100000) {
+            TEST_ASSERT(!"a stream that doesn't end");
+            return;
+        }
+        ls_event e = ls_step(&stream);
+        if (e.kind == LS_NEED_INPUT) {
+            TEST_ASSERT(ls_input(&stream).length > 0);  /* waiting means room for a byte */
+            size_t n = piece_end(RANDOM, 0, fed, length) - fed;
+            if (n == 0) {
+                ls_finish_input(&stream);
+                continue;
+            }
+            uint8_t *piece = feed_end - n;
+            copy(piece, input + fed, n);
+            fed += ls_feed(&stream, piece, n);
+            continue;
+        }
+        if (e.kind == LS_DATA) TEST_ASSERT(e.data.length > 0 && e.data.data >= window_end - room &&
+                                           e.data.data + e.data.length <= window_end);
+        if (e.kind != LS_DONE && e.kind != LS_ERROR) continue;
+        ls_error error = ls_last_error(&stream);
+        TEST_ASSERT(e.kind == LS_DONE ? error.error == 0
+                                      : error.reason >= LS_REASON_MISMATCH && error.reason <= LS_REASON_MEMORY &&
+                                        error.offset <= length + LSF_NONE16);
+        return;
+    }
+}
 
 static void hostile_input(const char *path) {
     uint8_t *bytes;
@@ -816,16 +1219,19 @@ static void hostile_input(const char *path) {
         TEST_ASSERT(r.error == 0 || r.error == LC_ERR_INVAL ||
                     (error.reason >= LS_REASON_MISMATCH && error.reason <= LS_REASON_MEMORY &&
                      error.offset <= length + LSF_NONE16));
+        if (length <= 16384) hostile_stream(u, LS_START_UNIT, input, length);
     }
+    for (uint32_t p = 0; p < count(bad.bytes, LSF_PROTO) && length <= 65536; p++) hostile_stream(p, 0, input, length);
 }
 
 static void hostile_dir(const char *path) { each_entry(path, ".in", hostile_input); }
 
 /* Changes to each compiled format's bytes, most in its code, as
  * test_verify makes them: each the verifier accepts runs every unit over
- * the corpus, without parameters. */
+ * the corpus, without parameters, with ls_parse and as a stream in random
+ * pieces, and every protocol as a stream. */
 void test_changed_formats(void) {
-    hostile_parses = hostile_kept = 0;
+    hostile_parses = hostile_kept = hostile_streams = 0;
     rng_state = 0x2545f4914f6cdd1du;
     for (size_t f = 0; f < SOURCE_COUNT; f++) {
         TEST_REQUIRE(lower_file(sources[f], &one));
@@ -854,6 +1260,8 @@ void test_changed_formats(void) {
     print_number(hostile_kept);
     say(", their parses: ");
     print_number(hostile_parses);
+    say(", their streams: ");
+    print_number(hostile_streams);
     say("\n");
     TEST_ASSERT(hostile_kept > 0);
 }
@@ -872,15 +1280,21 @@ int main(int argc, char **argv, char **envp) {
     work_end = guarded_end(LS_FORMAT_WORK(FORMAT_ROOM));
     text_a = map_room(TEXT_ROOM);
     run_block = map_room(RUN_SIZE);
+    window_end = guarded_end(WINDOW_ROOM);
+    feed_end = guarded_end(INPUT_ROOM);
     if (block == NULL || run_block == NULL || input_end == NULL || memory_end == NULL || work_end == NULL ||
+        window_end == NULL || feed_end == NULL ||
         text_a == NULL || !read_file("formats/lib/utf8.lss", &lib, &lib_length)) {
         say("test_engine: can't map its memory or read formats/lib/utf8.lss\n");
         return 1;
     }
     TEST_RUN(test_api);
+    TEST_RUN_TIMEOUT(test_small_windows, 300000);
     TEST_RUN_TIMEOUT(test_corpus, 300000);
     TEST_RUN_TIMEOUT(test_lsc_sources, 300000);
     TEST_RUN_TIMEOUT(test_cuts_and_changes, 600000);
+    TEST_RUN_TIMEOUT(test_splits, 600000);
+    TEST_RUN_TIMEOUT(test_splits_more, 600000);
     TEST_RUN_TIMEOUT(test_changed_formats, 600000);
 #ifdef ENGINE_HOSTED
     printf("test_engine: %s\n", failures == 0 ? "all passed" : "FAILED");

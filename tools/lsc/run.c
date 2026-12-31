@@ -1897,8 +1897,8 @@ typedef struct {
 static bool start_building(rt *r, const lsc_term *t, dest d, building *b) {
     *b = (building){ .kind = B_NOTHING };
     if (discarding(d) || t->type == NULL) return true;
-    if (t->value_kind == LSC_KIND_PRESENCE) {
-        b->kind = B_PRESENCE;
+    if (t->value_kind == LSC_KIND_PRESENCE || (t->kind == LSC_T_IF && t->body->type == NULL)) {
+        b->kind = B_PRESENCE;           /* an if over a void body holds whether it ran, a bool */
         b->has = place(r, d, t->type);
         return r->status == RUN_OK;
     }
