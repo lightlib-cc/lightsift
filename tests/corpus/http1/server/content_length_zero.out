@@ -1,0 +1,24 @@
+value #1 request_head {
+  method: "POST"@0
+  target: "/"@5
+  minor: 1
+  fields: [
+    {
+      name: "Host"@17
+      raw: " a"@22
+      value: "a"@23
+    }
+    {
+      name: "Content-Length"@26
+      raw: " 0"@41
+      value: "0"@42
+    }
+  ]
+  te_count: 0
+  cl_count: 1
+  chunked: false
+  content_length: 0
+}
+signal end_of_message
+release #1 request_head
+done

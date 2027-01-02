@@ -1,0 +1,107 @@
+# HTTP/1.1 requests, as a server reads them (RFC 9112, RFC 9110).
+#
+# Strict: where the RFCs let a recipient choose between rejecting and
+# repairing, this format rejects, and each such choice is marked STRICT.
+# The framing rules, which decide where one request ends and the next starts,
+# all live in request_head's checks and in the protocol at the end. A program
+# that uses this format makes none of those decisions itself, so two programs
+# built on it cannot disagree about where a message ends.
+
+const MAX_HEAD   = 16384;   # request line and fields, in bytes
+const MAX_FIELDS = 100;
+const MAX_TARGET = 8192;
+
+class tchar       = [!#$%&'*+\-.^_`|~0-9A-Za-z];
+class vchar       = [\x21-\x7e];
+class obs_text    = [\x80-\xff];
+class field_char  = vchar + obs_text + [ \t];
+class qdtext      = [\t \x21\x23-\x5b\x5d-\x7e] + obs_text;
+class quoted_char = [\t ] + vchar + obs_text;
+
+# --- The head ---------------------------------------------------------------
+
+unit request_head limit MAX_HEAD = {
+  "\r\n"?;                    # RFC 9112 §2.2: ignore one empty line before the request line
+  method:  tchar{1,32};
+  " ";
+  target:  vchar{1,MAX_TARGET};   # STRICT: no obs-text in the target; no control bytes, so a log line of it cannot be forged
+  " HTTP/1.";
+  minor:   dec{1,1};
+  check known_minor: minor <= 1;
+  "\r\n";                     # STRICT: a bare LF ends nothing (RFC 9112 §2.2 allows accepting it)
+  fields:  field_line{0,MAX_FIELDS};
+  "\r\n";
+
+  # Framing (RFC 9112 §6). Every rule that decides the body's length is here.
+  let te_count = count(fields where name ~= "transfer-encoding");
+  let cl_count = count(fields where name ~= "content-length");
+  check no_cl_with_te: te_count == 0 or cl_count == 0;    # §6.1: a smuggling attempt; rejecting is allowed
+  check one_te:        te_count <= 1;
+  check one_cl:        cl_count <= 1;                     # STRICT: no repeated Content-Length, even if equal
+  let chunked = te_count == 1;
+  check only_chunked:  not chunked or find(fields where name ~= "transfer-encoding").value ~= "chunked";
+                                                          # STRICT: no other codings (§6.1 requires chunked last)
+  check te_needs_11:   not chunked or minor == 1;         # §6.1: TE in a 1.0 message means faulty framing
+  let content_length = if cl_count == 1
+                       then find(fields where name ~= "content-length").value as dec{1,15}
+                       else 0;                            # STRICT: one number, no lists like "5, 5"
+  check one_host:      minor == 0 or count(fields where name ~= "host") == 1;   # RFC 9112 §3.2
+};
+
+rule field_line = {
+  name:  tchar{1,256};
+  ":";                        # nothing between the name and the colon (RFC 9112 §5.1)
+  raw:   field_char{0,MAX_HEAD};   # with its whitespace: "ows field_char*" would be ambiguous, which lsc refuses
+  "\r\n";                     # obs-fold, a line that starts with SP or HTAB, is not a field: STRICT reject (§5.2 allows it)
+  let value = rtrim(ltrim(raw, [ \t]), [ \t]);
+};
+
+# --- Chunked bodies (RFC 9112 §7.1) -----------------------------------------
+
+unit chunk_line limit 4096 = {
+  size: hex{1,16};
+  ext:  chunk_ext{0,16};      # parsed and not used
+  "\r\n";
+};
+
+rule chunk_ext = {
+  ";";                        # STRICT: no whitespace around ';' or '=' (the BWS of §7.1.1)
+  name:  tchar{1,64};
+  value: ("=" span(chunk_ext_value))?;   # the span after the "="
+};
+
+rule chunk_ext_value = tchar{1,256} | quoted_string;
+
+rule quoted_string = "\"" (qdtext | "\\" quoted_char)* "\"";
+
+unit crlf limit 2 = "\r\n";
+
+unit trailer_section limit MAX_HEAD = {
+  fields: field_line{0,MAX_FIELDS};
+  "\r\n";
+  check no_framing_in_trailers:
+    count(fields where name ~= "content-length" or name ~= "transfer-encoding" or name ~= "host") == 0;
+};
+
+# --- The connection ---------------------------------------------------------
+
+protocol server {
+  while (more) {
+    let head = request_head;
+    deliver head;
+    if (head.chunked) {
+      loop {
+        let chunk = chunk_line;
+        if (chunk.size == 0) { break; }
+        data(chunk.size);
+        skip crlf;
+      }
+      let trailers = trailer_section;
+      deliver trailers;
+      signal end_of_message;       # in this block, so the trailers are still alive for it
+    } else {
+      data(head.content_length);   # 0 without Content-Length: a request has no body then (§6.3)
+      signal end_of_message;
+    }
+  }
+}

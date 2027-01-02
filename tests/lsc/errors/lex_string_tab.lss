@@ -1,0 +1,2 @@
+# expect: 2:14: a control byte here: write it as an escape, such as \t or \x00
+rule r = "tab	here";

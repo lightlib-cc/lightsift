@@ -1,0 +1,4 @@
+# expect: 3:10: a length of at most 2 bytes, and what's in it needs at least 3
+# A length bound too small for what's in it.
+rule r = sized<u8, 0..2> "abc";
+unit u limit 9 = r;

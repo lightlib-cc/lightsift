@@ -1,0 +1,3 @@
+# expect: 3:28: after "ab", two alternatives can go on with 'c': this one with "abc"; the other with nothing after "ab", and what follows through "cd"
+# "ab" can end where "abc" goes on, and what follows can start with 'c' too.
+unit u limit 9 = { ("ab" | "abc") "cd"; };

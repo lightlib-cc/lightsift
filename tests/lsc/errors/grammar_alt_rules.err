@@ -1,0 +1,6 @@
+tests/lsc/errors/grammar_alt_rules.lss:6:14: error: two alternatives can start with 'x': this one through b > c > [w-z]; the other through a > "x"
+  rule r = a | b;
+               ^
+tests/lsc/errors/grammar_alt_rules.lss:3:10: note: the other starts with it here
+  rule a = "x" [a-z];
+           ^

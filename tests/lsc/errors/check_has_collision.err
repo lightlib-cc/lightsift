@@ -1,0 +1,6 @@
+tests/lsc/errors/check_has_collision.lss:2:23: error: has_size is the C name of whether size is present: choose another
+  rule r = { size: u8?; has_size: u8; };
+                        ^~~~~~~~
+tests/lsc/errors/check_has_collision.lss:2:12: note: the optional field is here
+  rule r = { size: u8?; has_size: u8; };
+             ^~~~

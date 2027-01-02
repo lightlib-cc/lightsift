@@ -1,0 +1,77 @@
+func 0 unit decide
+  PLACE record decide
+  MARK
+  ALT depth 0
+    [a]:
+      ALT depth 1
+        [b]:
+          ALT depth 2 end 0
+            [\x00-bd-\xff]:
+              LIT "ab"
+            [c]:
+              LIT "abc"
+    [b]:
+      LIT "b"
+  SPAN
+  SET decide.w
+  LIT ";"
+  INTO decide.c
+  ALT depth 0
+    [0]:
+      TAG decide_c.tag 2
+      LIT "0"
+    [1]:
+      TAG decide_c.tag 0
+      LIT "1"
+      INT u8
+      SET decide_c.one
+    [2]:
+      TAG decide_c.tag 1
+      LIT "2"
+      INT u16be
+      SET decide_c.two
+  OUT
+  INT u8
+  SET decide.k
+  INTO decide.m
+  GET up 1 decide.k
+  SWITCH default
+    case 1:
+      TAG decide_m.tag 0
+      INT u8
+      SET decide_m.odd
+    case 2:
+      TAG decide_m.tag 1
+      INT u16be
+      SET decide_m.even
+    case 3:
+      TAG decide_m.tag 0
+      INT u8
+      SET decide_m.odd
+    default:
+      TAG decide_m.tag 2
+  OUT
+  CONST u64 2
+  BYTES
+  SET decide.s
+  INTO decide.t
+  GET up 1 decide.s
+  EQ_LIT "hi"
+  IF
+    then:
+      TAG decide_t.tag 0
+      INT u8
+      SET decide_t.hello
+    else:
+      GET up 1 decide.s
+      EQ_LIT "yo"
+      IF
+        then:
+          TAG decide_t.tag 1
+        else:
+          CONST u64 0
+          SWITCH no default
+            default:
+  OUT
+  OUT
+  RET

@@ -1,0 +1,36 @@
+value #1 request_head {
+  method: "POST"@0
+  target: "/"@5
+  minor: 1
+  fields: [
+    {
+      name: "Host"@17
+      raw: " a"@22
+      value: "a"@23
+    }
+    {
+      name: "Transfer-Encoding"@26
+      raw: " chunked"@44
+      value: "chunked"@45
+    }
+  ]
+  te_count: 1
+  cl_count: 0
+  chunked: true
+  content_length: 0
+}
+data @74+5
+data @84+3
+value #5 trailer_section {
+  fields: [
+    {
+      name: "X-T"@92
+      raw: " 1"@96
+      value: "1"@97
+    }
+  ]
+}
+signal end_of_message
+release #5 trailer_section
+release #1 request_head
+done

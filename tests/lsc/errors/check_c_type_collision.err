@@ -1,0 +1,6 @@
+tests/lsc/errors/check_c_type_collision.lss:4:30: error: two C types would be named check_c_type_collision_item_list: rename what one of them is named after
+  unit u limit 99 = { all: item*; one: item_list; };
+                               ^
+tests/lsc/errors/check_c_type_collision.lss:3:1: note: the other is here
+  rule item_list = { y: u8; };
+  ^

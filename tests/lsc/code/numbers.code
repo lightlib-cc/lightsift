@@ -1,0 +1,38 @@
+func 0 unit numbers
+  PLACE record numbers
+  INT u8
+  SET numbers.a
+  INT i16be
+  SET numbers.b
+  INT u24le
+  SET numbers.c
+  INT u32be
+  SET numbers.d
+  INT i64le
+  SET numbers.e
+  INT f32be
+  SET numbers.f
+  INT f64le
+  SET numbers.g
+  INT u8
+  SET numbers.o
+  GET up 0 numbers.o
+  INT u32(pop)
+  SET numbers.h
+  NUM base 10 more [0-9] {1,5}
+  SET numbers.x
+  LIT ";"
+  NUM base 16 more [0-9A-Fa-f] {2,2}
+  SET numbers.y
+  LIT ";"
+  NUM base 8 more [0-7] {1,3}
+  SET numbers.z
+  LIT ";"
+  INT u8
+  SET numbers.n
+  GET up 0 numbers.n
+  NUM base 10 more [0-9] {pop}
+  SET numbers.w
+  LIT ";"
+  OUT
+  RET

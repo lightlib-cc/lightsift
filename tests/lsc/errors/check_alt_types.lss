@@ -1,0 +1,2 @@
+# expect: 2:19: alternatives of two types, a u8 and a u16: tell them apart with a choice
+rule r = "a" u8 | "b" u16be;

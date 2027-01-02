@@ -1,0 +1,126 @@
+value #1 document {
+  value: array {
+    items: [
+      array {
+        items: [
+          array {
+            items: [
+              array {
+                items: [
+                  array {
+                    items: [
+                      array {
+                        items: [
+                          array {
+                            items: [
+                              array {
+                                items: [
+                                  array {
+                                    items: [
+                                      array {
+                                        items: [
+                                          array {
+                                            items: [
+                                              array {
+                                                items: [
+                                                  array {
+                                                    items: [
+                                                      array {
+                                                        items: [
+                                                          array {
+                                                            items: [
+                                                              array {
+                                                                items: [
+                                                                  array {
+                                                                    items: [
+                                                                      array {
+                                                                        items: [
+                                                                          array {
+                                                                            items: [
+                                                                              array {
+                                                                                items: [
+                                                                                  array {
+                                                                                    items: [
+                                                                                      array {
+                                                                                        items: [
+                                                                                          array {
+                                                                                            items: [
+                                                                                              array {
+                                                                                                items: [
+                                                                                                  array {
+                                                                                                    items: [
+                                                                                                      array {
+                                                                                                        items: [
+                                                                                                          array {
+                                                                                                            items: [
+                                                                                                              array {
+                                                                                                                items: [
+                                                                                                                  array {
+                                                                                                                    items: [
+                                                                                                                      array {
+                                                                                                                        items: [
+                                                                                                                          array {
+                                                                                                                            items: []
+                                                                                                                          }
+                                                                                                                        ]
+                                                                                                                      }
+                                                                                                                    ]
+                                                                                                                  }
+                                                                                                                ]
+                                                                                                              }
+                                                                                                            ]
+                                                                                                          }
+                                                                                                        ]
+                                                                                                      }
+                                                                                                    ]
+                                                                                                  }
+                                                                                                ]
+                                                                                              }
+                                                                                            ]
+                                                                                          }
+                                                                                        ]
+                                                                                      }
+                                                                                    ]
+                                                                                  }
+                                                                                ]
+                                                                              }
+                                                                            ]
+                                                                          }
+                                                                        ]
+                                                                      }
+                                                                    ]
+                                                                  }
+                                                                ]
+                                                              }
+                                                            ]
+                                                          }
+                                                        ]
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
+done

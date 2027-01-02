@@ -1,0 +1,4 @@
+# expect: 3:23: after "tr", two alternatives can go on with 'u': this one with "true"; the other with "tr" then [a-z]
+# Left-factoring stops at a class: "true" goes on with 'u', and so can [a-z].
+rule r = "tr" [a-z] | "true";
+unit u limit 9 = r;

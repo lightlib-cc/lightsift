@@ -1,0 +1,2 @@
+# expect: 2:26: an if's condition is a bool, not a u64
+rule r = { a: u8; b: if (a) u8; };

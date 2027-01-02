@@ -1,0 +1,2 @@
+# expect: 2:12: a range whose end is below its start
+rule r = [z-a];

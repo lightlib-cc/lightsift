@@ -1,0 +1,2 @@
+# expect: 2:22: expected else: an if expression has both branches
+const A = if a then 1;

@@ -1,0 +1,21 @@
+value #1 block header {
+  name: "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"@0
+  mode: 420
+  uid: 0
+  gid: 0
+  size: 0
+  mtime: 1767259648
+  chksum_raw: "075635\x00 "@148
+  typeflag: 48
+  linkname: ""@157
+  uname: "u"@265
+  gname: "g"@297
+  devmajor: none
+  devminor: none
+  prefix: "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"@345
+  chksum: 31645
+  byte_sum: 31735
+}
+signal end_of_entry
+release #1 block
+done

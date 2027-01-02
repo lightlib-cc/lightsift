@@ -1,0 +1,17 @@
+# Bytes of a class, one or a run of them: SCAN, or SCAN_SET for a field's
+# text; any other repetition is a REP, a list, an optional or a presence.
+class letter = [a-z];
+unit runs limit 256 = {
+  first: letter;
+  letter?; "-";
+  letter*; "-";
+  letter+; "-";
+  letter{2,4}; "-";
+  word: letter{3};
+  n: u8;
+  counted: letter{n};
+  items: ("x" u8){n};
+  maybe: ("y" u8)?;
+  flag: "z"?;
+  ";";
+};

@@ -1,0 +1,3 @@
+# expect: 3:31: enum e has no member b
+enum e : u8 { a = 1; }
+rule r = { x: u8; check x == e.b; };

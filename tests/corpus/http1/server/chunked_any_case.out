@@ -1,0 +1,28 @@
+value #1 request_head {
+  method: "POST"@0
+  target: "/"@5
+  minor: 1
+  fields: [
+    {
+      name: "Host"@17
+      raw: " a"@22
+      value: "a"@23
+    }
+    {
+      name: "transfer-encoding"@26
+      raw: " CHUNKED"@44
+      value: "CHUNKED"@45
+    }
+  ]
+  te_count: 1
+  cl_count: 0
+  chunked: true
+  content_length: 0
+}
+value #3 trailer_section {
+  fields: []
+}
+signal end_of_message
+release #3 trailer_section
+release #1 request_head
+done

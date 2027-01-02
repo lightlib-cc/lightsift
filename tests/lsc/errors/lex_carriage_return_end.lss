@@ -1,0 +1,2 @@
+# expect: 2:13: a carriage return with no line feed after it
+const A = 1;

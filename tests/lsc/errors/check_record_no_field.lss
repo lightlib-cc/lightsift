@@ -1,0 +1,3 @@
+# expect: 3:27: no field c in this record
+rule p = { a: u8; };
+rule r = { q: p; let b = q.c; };

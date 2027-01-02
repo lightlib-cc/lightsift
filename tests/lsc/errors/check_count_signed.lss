@@ -1,0 +1,2 @@
+# expect: 2:26: a count is a u64, not an i64
+rule r = { n: i8; s: [a]{n}; };

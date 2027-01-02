@@ -1,0 +1,2 @@
+# expect: 2:13: expected a field's name after '.'
+const A = a.1;

@@ -1,0 +1,334 @@
+func 0 unit block
+  PLACE variant block
+  ALT depth 0
+    [\x00]:
+      TAG block.tag 0
+      SCAN [\x00] more [] {512,512}
+    [\x01-\xff]:
+      TAG block.tag 1
+      INTO block.header
+      CALL 4 (rule header)
+      OUT
+  OUT
+  RET
+
+func 1 unit zero_block
+  SCAN [\x00] more [] {512,512}
+  RET
+
+func 2 unit pax_records
+  PLACE record pax_records
+  LIST list t3
+  REP [0-9] more [0-9] {0,512}
+    ELEM
+    INTO t3.0
+    CALL 5 (rule pax_record)
+    OUT
+    ELEM_END
+  LIST_END
+  SET pax_records.records
+  GET up 0 pax_records.records
+  UNIQUE pax_record.keyword
+  CHECK one_each
+  GET up 0 pax_records.records
+  QUERY any
+    IT
+    FIELD pax_record.keyword
+    EQ_LIT "size"
+  SET pax_records.has_size
+  GET up 0 pax_records.has_size
+  IF
+    then:
+      GET up 0 pax_records.records
+      QUERY find
+        IT
+        FIELD pax_record.keyword
+        EQ_LIT "size"
+      FIELD pax_record.value
+      AS 6 (as #6)
+    else:
+      CONST u64 0
+  SET pax_records.size
+  OUT
+  RET
+
+func 3 protocol layer
+  LOOP
+    SCOPE 1
+      UNIT block -> u0
+      UREF u0
+      IS 0
+      IF
+        then:
+          DISCARD zero_block
+          LOOP
+            MORE
+            IF
+              then:
+                DISCARD zero_block
+              else:
+                BREAK 2
+          BREAK 3
+        else:
+      UREF u0
+      ARM 1
+      FIELD header.typeflag
+      CONST u64 120
+      EQ u64
+      IF
+        then:
+          SCOPE 2
+            UREF u0
+            ARM 1
+            FIELD header.size
+            UNIT pax_records -> u1 in[pop]
+            ALIGN 512 '\x00'
+            UNIT block -> u2
+            UREF u2
+            IS 1
+            IF
+              then:
+                UREF u2
+                ARM 1
+                FIELD header.typeflag
+                CONST u64 120
+                NE u64
+              else:
+                CONST bool 0
+            CHECK entry_after_ext
+            UREF u1
+            FIELD pax_records.has_size
+            NOT
+            IF
+              then:
+                CONST bool 1
+              else:
+                UREF u2
+                ARM 1
+                FIELD header.typeflag
+                IN_CLASS [\x0007]
+            CHECK ext_size_only_for_files
+            UREF u1
+            FIELD pax_records.has_size
+            NOT
+            IF
+              then:
+                CONST bool 1
+              else:
+                UREF u2
+                ARM 1
+                FIELD header.size
+                CONST u64 0
+                EQ u64
+            IF
+              then:
+                CONST bool 1
+              else:
+                UREF u2
+                ARM 1
+                FIELD header.size
+                UREF u1
+                FIELD pax_records.size
+                EQ u64
+            CHECK sizes_agree
+            DELIVER u1
+            DELIVER u2
+            UREF u1
+            FIELD pax_records.has_size
+            IF
+              then:
+                UREF u1
+                FIELD pax_records.size
+              else:
+                UREF u2
+                ARM 1
+                FIELD header.size
+            DATA
+        else:
+          DELIVER u0
+          UREF u0
+          ARM 1
+          FIELD header.size
+          DATA
+      ALIGN 512 '\x00'
+      SIGNAL 0
+  RET
+
+func 4 rule header -> current record header
+  MARK
+  CALL 7 (rule text1)
+  SET header.name
+  CALL 8 (rule octal)
+  SET header.mode
+  CALL 8 (rule octal)
+  SET header.uid
+  CALL 8 (rule octal)
+  SET header.gid
+  CALL 9 (rule octal)
+  SET header.size
+  CALL 9 (rule octal)
+  SET header.mtime
+  CONST u64 8
+  BYTES
+  SET header.chksum_raw
+  INT u8
+  SET header.typeflag
+  CALL 10 (rule text)
+  SET header.linkname
+  LIT "ustar\x0000"
+  CALL 11 (rule text)
+  SET header.uname
+  CALL 11 (rule text)
+  SET header.gname
+  CALL 12 (rule octal_opt)
+  CALL 13 (rule octal_opt)
+  CALL 14 (rule text)
+  SET header.prefix
+  CONST u64 12
+  SKIP
+  GET up 0 header.chksum_raw
+  AS 15 (as #15)
+  SET header.chksum
+  MATCHED 0
+  CONST u64 0
+  FOLD
+    ACC
+    IT
+    ADD u64
+  SET header.byte_sum
+  GET up 0 header.byte_sum
+  GET up 0 header.chksum_raw
+  CONST u64 0
+  FOLD
+    ACC
+    IT
+    ADD u64
+  SUB u64
+  CONST u64 256
+  ADD u64
+  GET up 0 header.chksum
+  EQ u64
+  CHECK checksum
+  GET up 0 header.typeflag
+  IN_CLASS [\x000-7x]
+  CHECK known_type
+  GET up 0 header.size
+  CONST u64 0
+  EQ u64
+  IF
+    then:
+      CONST bool 1
+    else:
+      GET up 0 header.typeflag
+      IN_CLASS [\x0007x]
+  CHECK no_data_but_files
+  SPAN
+  DROP
+  RET
+
+func 5 rule pax_record -> current record pax_record
+  MARK
+  NUM base 10 more [0-9] {1,10}
+  SET pax_record.reclen
+  LIT " "
+  SCAN_SET [!-<>-~] more [!-<>-~] {1,256} pax_record.keyword
+  LIT "="
+  GET up 0 pax_record.reclen
+  MATCHED 0
+  LENGTH
+  SUB u64
+  CONST u64 1
+  SUB u64
+  BYTES
+  SET pax_record.value
+  LIT "\n"
+  SPAN
+  DROP
+  RET
+
+func 6 as #6 -> push
+  NUM base 10 more [0-9] {1,20}
+  RET
+
+func 7 rule text1 -> push
+  CONST u64 100
+  REGION
+  MARK
+  SCAN [\x01-\xff] more [\x01-\xff] {1,100}
+  SPAN
+  SCAN [\x00] more [\x00] {0,-}
+  REGION_END
+  RET
+
+func 8 rule octal -> push
+  CONST u64 8
+  REGION
+  NUM base 8 more [0-7] {1,8}
+  SCAN [\x00 ] more [\x00 ] {0,-}
+  REGION_END
+  RET
+
+func 9 rule octal -> push
+  CONST u64 12
+  REGION
+  NUM base 8 more [0-7] {1,12}
+  SCAN [\x00 ] more [\x00 ] {0,-}
+  REGION_END
+  RET
+
+func 10 rule text -> push
+  CONST u64 100
+  REGION
+  MARK
+  SCAN [\x01-\xff] more [\x01-\xff] {0,100}
+  SPAN
+  SCAN [\x00] more [\x00] {0,-}
+  REGION_END
+  RET
+
+func 11 rule text -> push
+  CONST u64 32
+  REGION
+  MARK
+  SCAN [\x01-\xff] more [\x01-\xff] {0,32}
+  SPAN
+  SCAN [\x00] more [\x00] {0,-}
+  REGION_END
+  RET
+
+func 12 rule octal_opt -> optional header.has_devmajor
+  CONST u64 8
+  REGION
+  REP [0-7] more [0-7] {0,1}
+    NUM base 8 more [0-7] {1,8}
+    SET header.devmajor
+    PRESENT header.has_devmajor
+  SCAN [\x00 ] more [\x00 ] {0,-}
+  REGION_END
+  RET
+
+func 13 rule octal_opt -> optional header.has_devminor
+  CONST u64 8
+  REGION
+  REP [0-7] more [0-7] {0,1}
+    NUM base 8 more [0-7] {1,8}
+    SET header.devminor
+    PRESENT header.has_devminor
+  SCAN [\x00 ] more [\x00 ] {0,-}
+  REGION_END
+  RET
+
+func 14 rule text -> push
+  CONST u64 155
+  REGION
+  MARK
+  SCAN [\x01-\xff] more [\x01-\xff] {0,155}
+  SPAN
+  SCAN [\x00] more [\x00] {0,-}
+  REGION_END
+  RET
+
+func 15 as #15 -> push
+  NUM base 8 more [0-7] {1,7}
+  SCAN [\x00 ] more [\x00 ] {0,-}
+  RET

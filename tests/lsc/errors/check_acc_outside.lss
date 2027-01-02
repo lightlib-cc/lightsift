@@ -1,0 +1,2 @@
+# expect: 2:38: acc is a fold's accumulator, only in its step
+rule r = { l: u8*; check any(l where acc == 1); };

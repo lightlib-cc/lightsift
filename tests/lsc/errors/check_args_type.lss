@@ -1,0 +1,3 @@
+# expect: 3:12: p's s is a span, and this argument is a u64
+rule p(s: span) = bytes[length(s)];
+rule r = p(1);

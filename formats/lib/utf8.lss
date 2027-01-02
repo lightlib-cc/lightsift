@@ -1,0 +1,19 @@
+# UTF-8 (RFC 3629 §4), for the formats that carry text.
+#
+# `utf8` matches one multi-byte sequence: no overlong forms, no surrogates,
+# nothing above U+10FFFF. The lead byte decides which form, so each choice is
+# made by one byte. ASCII is left to each format's own classes, because
+# formats differ on which ASCII bytes they allow.
+#
+# Imported names share the importer's namespace, so a library prefixes its
+# own: utf8_tail, not tail.
+
+class utf8_tail = [\x80-\xbf];   # a continuation byte
+
+rule utf8 = [\xc2-\xdf] utf8_tail
+          | "\xe0" [\xa0-\xbf] utf8_tail
+          | [\xe1-\xec\xee\xef] utf8_tail{2}
+          | "\xed" [\x80-\x9f] utf8_tail
+          | "\xf0" [\x90-\xbf] utf8_tail{2}
+          | [\xf1-\xf3] utf8_tail{3}
+          | "\xf4" [\x80-\x8f] utf8_tail{2};

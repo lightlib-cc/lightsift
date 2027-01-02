@@ -1,0 +1,2 @@
+# expect: 2:17: expected the byte to fill with, "\0", or any
+rule r = pad(4, 0);

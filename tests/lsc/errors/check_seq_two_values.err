@@ -1,0 +1,6 @@
+tests/lsc/errors/check_seq_two_values.lss:2:13: error: a sequence with two values: give each a name in a record
+  rule r = u8 u16be;
+              ^
+tests/lsc/errors/check_seq_two_values.lss:2:10: note: the first is here
+  rule r = u8 u16be;
+           ^

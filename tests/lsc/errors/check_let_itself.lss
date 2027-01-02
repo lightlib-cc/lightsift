@@ -1,0 +1,2 @@
+# expect: 2:20: a isn't set yet: an expression uses only the fields and lets before it
+rule r = { let a = a + 1; };

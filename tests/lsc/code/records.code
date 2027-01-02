@@ -1,0 +1,54 @@
+func 0 unit records
+  PLACE record records
+  MARK
+  INTO records.p
+  CALL 1 (rule pair)
+  OUT
+  FRAME record records
+  INT u8
+  SET records.x
+  GET up 0 records.x
+  CONST u64 10
+  LT u64
+  CHECK small
+  OUT
+  INTO records.inner
+  MARK
+  INT u8
+  SET records_inner.k
+  GET up 0 records_inner.k
+  CONST u64 2
+  MUL u64
+  SET records_inner.twice
+  MATCHED 0
+  SET records_inner.m
+  SPAN
+  DROP
+  OUT
+  GET up 0 records.p
+  FIELD pair.a
+  GET up 0 records.p
+  FIELD pair.b
+  ADD u64
+  SET records.sum
+  GET up 0 records.sum
+  CONST u64 500
+  LT u64
+  CHECK line 9
+  MATCHED 0
+  SET records.whole
+  SPAN
+  DROP
+  OUT
+  RET
+
+func 1 rule pair -> current record pair
+  INT u8
+  SET pair.a
+  INT u8
+  SET pair.b
+  GET up 0 pair.a
+  GET up 0 pair.b
+  LE u64
+  CHECK ordered
+  RET

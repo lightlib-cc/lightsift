@@ -1,0 +1,2 @@
+# expect: 2:48: only count, any, all and find take where
+rule r = { a: bytes[4]; let n = length(a where true); };

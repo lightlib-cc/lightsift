@@ -1,0 +1,24 @@
+# Expressions: short-circuits, the built-ins, and as, whose function gets
+# what it uses from around it as arguments.
+rule kv = { k: [a-z]+; "="; v: [0-9]+; ";"; };
+unit exprs(base: u64) limit 512 = {
+  n: u8;
+  items: kv{n};
+  raw: bytes[4];
+  let any_a = any(items where k == "a");
+  let all_short = all(items where length(v) < 4);
+  let nums = count(items where v ~= "1" or v == "2");
+  let firsts = if n > 0 then first(items).k else "none";
+  let sum = fold(raw, base, acc + it * index);
+  let parsed = raw as { a: dec{2}; let plus = a + base + n; let m = matched; rest: bytes; };
+  let plain = raw as dec{1,4};
+  let trimmed = rtrim(ltrim(raw, [ ]), [ ]);
+  let sorted = unique(items, k);
+  let loose = iunique(items, k);
+  let bits = (n & 7) << 2 >> 1;
+  let s = signed(n) - 3;
+  let back = unsigned(-s + 10);
+  let small = min(n, 3) + max(n, 1) / 2 % 3;
+  let has_x = raw[0] in [x];
+  check limited: count(items) <= 8;
+};

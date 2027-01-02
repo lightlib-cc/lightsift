@@ -1,0 +1,109 @@
+func 0 unit lists
+  PLACE record lists
+  LIST list t0
+  REP [0-9] more [] {0,1}
+    ELEM
+    NUM base 10 more [0-9] {1,3}
+    SET t0.0
+    ELEM_END
+    REP [,] more [,] {0,3}
+      LIT ","
+      ELEM
+      NUM base 10 more [0-9] {1,3}
+      SET t0.0
+      ELEM_END
+  LIST_END
+  SET lists.a
+  LIT ";"
+  LIST list t1
+  ELEM
+  INT u8
+  SET t1.0
+  ELEM_END
+  REP [,] more [,] {1,2}
+    LIT ","
+    ELEM
+    INT u8
+    SET t1.0
+    ELEM_END
+  LIST_END
+  SET lists.b
+  LIT ";"
+  INT u8
+  SET lists.n
+  LIST list t0
+  GET up 0 lists.n
+  CONST u64 0
+  EQ u64
+  IF
+    then:
+      SCAN [0-9] more [0-9] {0,0}
+    else:
+      ELEM
+      NUM base 10 more [0-9] {1,3}
+      SET t0.0
+      ELEM_END
+      GET up 0 lists.n
+      CONST u64 1
+      SUB u64
+      REP [,] more [,] {pop}
+        LIT ","
+        ELEM
+        NUM base 10 more [0-9] {1,3}
+        SET t0.0
+        ELEM_END
+  LIST_END
+  SET lists.c
+  LIT ";"
+  LIST list t0
+  ELEM
+  NUM base 10 more [0-9] {1,3}
+  SET t0.0
+  ELEM_END
+  REP [,] more [,] {0,-}
+    LIT ","
+    ELEM
+    NUM base 10 more [0-9] {1,3}
+    SET t0.0
+    ELEM_END
+  LIST_END
+  SET lists.d
+  LIT ";"
+  LIST list t2
+  REP [[] more [[] {0,-}
+    ELEM
+    LIT "["
+    LIST list t0
+    ELEM
+    NUM base 10 more [0-9] {1,3}
+    SET t0.0
+    ELEM_END
+    REP [,] more [,] {0,-}
+      LIT ","
+      ELEM
+      NUM base 10 more [0-9] {1,3}
+      SET t0.0
+      ELEM_END
+    LIST_END
+    SET t2.0
+    LIT "]"
+    ELEM_END
+  LIST_END
+  SET lists.e
+  LIT ";"
+  LIST list t4
+  REP [?] more [?] {0,-}
+    ELEM
+    LIT "?"
+    INTO t4.0
+    REP [0-9] more [0-9] {0,1}
+      NUM base 10 more [0-9] {1,3}
+      SET t3.value
+      PRESENT t3.has
+    OUT
+    ELEM_END
+  LIST_END
+  SET lists.f
+  LIT ";"
+  OUT
+  RET

@@ -1,0 +1,6 @@
+tests/lsc/errors/check_bind_param.lss:3:22: error: x is a parameter's name
+  protocol p(x: u64) { let x = u; }
+                       ^
+tests/lsc/errors/check_bind_param.lss:3:12: note: the parameter is here
+  protocol p(x: u64) { let x = u; }
+             ^

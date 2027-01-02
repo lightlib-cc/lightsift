@@ -1,0 +1,11 @@
+-std=c23
+-ffreestanding
+-Wall
+-Wextra
+-Wpedantic
+-Iinclude
+-Itests
+-Ilightc/include
+-I../lightc/include
+-Itools/lsc
+-Ilightc/tests

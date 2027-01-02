@@ -1,0 +1,11 @@
+# Records: fields, lets and checks; one nothing keeps is built in a frame;
+# matched is the span from a mark the record makes at its start.
+rule pair = { a: u8; b: u8; check ordered: a <= b; };
+unit records limit 64 = {
+  p: pair;
+  skip({ x: u8; check small: x < 10; });
+  inner: { k: u8; let twice = k * 2; let m = matched; };
+  let sum = p.a + p.b;
+  check sum < 500;
+  let whole = matched;
+};

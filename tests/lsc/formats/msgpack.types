@@ -1,0 +1,102 @@
+struct msgpack_value_positive_fixint 24 8
+  0 16 ls_bytes b
+  16 8 uint64_t value
+struct msgpack_value_fixstr 32 8
+  0 16 ls_bytes b
+  16 16 ls_bytes text
+struct msgpack_value_ext8 24 8
+  0 1 uint8_t size
+  1 1 int8_t type
+  2 6 uint8_t _pad0[6]
+  8 16 ls_bytes data
+struct msgpack_value_ext16 24 8
+  0 2 uint16_t size
+  2 1 int8_t type
+  3 5 uint8_t _pad0[5]
+  8 16 ls_bytes data
+struct msgpack_value_ext32 24 8
+  0 4 uint32_t size
+  4 1 int8_t type
+  5 3 uint8_t _pad0[3]
+  8 16 ls_bytes data
+struct msgpack_fixext 24 8
+  0 1 int8_t type
+  1 7 uint8_t _pad0[7]
+  8 16 ls_bytes data
+struct msgpack_value_negative_fixint 24 8
+  0 16 ls_bytes b
+  16 8 int64_t value
+struct msgpack_entry_list 16 8
+  0 8 const msgpack_entry *items
+  8 4 uint32_t count
+  12 4 uint32_t _pad
+struct msgpack_value_fixmap 32 8
+  0 16 ls_bytes b
+  16 16 msgpack_entry_list entries
+struct msgpack_value_list 16 8
+  0 8 const msgpack_value *items
+  8 4 uint32_t count
+  12 4 uint32_t _pad
+struct msgpack_value_fixarray 32 8
+  0 16 ls_bytes b
+  16 16 msgpack_value_list items
+struct msgpack_value_array16 24 8
+  0 2 uint16_t n
+  2 6 uint8_t _pad0[6]
+  8 16 msgpack_value_list items
+struct msgpack_value_array32 24 8
+  0 4 uint32_t n
+  4 4 uint8_t _pad0[4]
+  8 16 msgpack_value_list items
+struct msgpack_value_map16 24 8
+  0 2 uint16_t n
+  2 6 uint8_t _pad0[6]
+  8 16 msgpack_entry_list entries
+struct msgpack_value_map32 24 8
+  0 4 uint32_t n
+  4 4 uint8_t _pad0[4]
+  8 16 msgpack_entry_list entries
+struct msgpack_value 40 8
+  0 4 uint32_t tag
+  4 4 uint8_t _pad0[4]
+  8 32 union
+  . 8 24 msgpack_value_positive_fixint positive_fixint
+  . 8 32 msgpack_value_fixmap fixmap
+  . 8 32 msgpack_value_fixarray fixarray
+  . 8 32 msgpack_value_fixstr fixstr
+  . - - nil
+  . - - false_value
+  . - - true_value
+  . 8 16 ls_bytes bin8
+  . 8 16 ls_bytes bin16
+  . 8 16 ls_bytes bin32
+  . 8 24 msgpack_value_ext8 ext8
+  . 8 24 msgpack_value_ext16 ext16
+  . 8 24 msgpack_value_ext32 ext32
+  . 8 4 float float32
+  . 8 8 double float64
+  . 8 1 uint8_t uint8
+  . 8 2 uint16_t uint16
+  . 8 4 uint32_t uint32
+  . 8 8 uint64_t uint64
+  . 8 1 int8_t int8
+  . 8 2 int16_t int16
+  . 8 4 int32_t int32
+  . 8 8 int64_t int64
+  . 8 24 msgpack_fixext fixext1
+  . 8 24 msgpack_fixext fixext2
+  . 8 24 msgpack_fixext fixext4
+  . 8 24 msgpack_fixext fixext8
+  . 8 24 msgpack_fixext fixext16
+  . 8 16 ls_bytes str8
+  . 8 16 ls_bytes str16
+  . 8 16 ls_bytes str32
+  . 8 24 msgpack_value_array16 array16
+  . 8 24 msgpack_value_array32 array32
+  . 8 24 msgpack_value_map16 map16
+  . 8 24 msgpack_value_map32 map32
+  . 8 24 msgpack_value_negative_fixint negative_fixint
+struct msgpack_entry 80 8
+  0 40 msgpack_value key
+  40 40 msgpack_value value
+unit document msgpack_value

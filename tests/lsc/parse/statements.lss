@@ -1,0 +1,32 @@
+# Protocols: every statement.
+
+protocol all(n: u64, flag: bool, b: span, s: i64) depth 4 {
+  let head = header;
+  let item = item(n, b);
+  let part = in[n] part;
+  let sub  = in[n + 1] sub(flag);
+  skip header;
+  skip trailer(n);
+  skip until("\r\n");
+  skip until("--", b);
+  deliver head;
+  data(head.length);
+  data until("\r\n--", b);
+  run inner;
+  run inner(n, b) until("\r\n--", b);
+  signal end_of_message;
+  align(512, "\0");
+  align(4, any);
+  check n > 0;
+  check bounded: n < 10;
+  var count = 0;
+  count = count + 1;
+  if (flag) { break; }
+  if (a) { end; } else { break; }
+  if (a) { } else if (b) { } else { data_to_end; }
+  loop { skip_to_end; }
+  while (more and count < n) { count = count + 1; }
+  end;
+}
+
+protocol bare { }

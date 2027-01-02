@@ -1,0 +1,2 @@
+# expect: 2:27: each side of & << >> is a u64, not an i64
+rule r = { a: i8; let b = a & 1; };

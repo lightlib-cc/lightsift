@@ -1,0 +1,1 @@
+tests/lsc/errors/render_eof.lss:3:1: error: a record that doesn't end: expected '}'

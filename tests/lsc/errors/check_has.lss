@@ -1,0 +1,2 @@
+# expect: 2:29: has takes an optional, not a u64
+rule r = { a: u8; check has(a); };

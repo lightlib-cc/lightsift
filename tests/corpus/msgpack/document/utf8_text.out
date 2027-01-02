@@ -1,0 +1,5 @@
+value #1 document fixstr {
+  b: "\xa9"@0
+  text: "\xc3\xa9\xe2\x82\xac\xf0\x9f\x98\x80"@1
+}
+done

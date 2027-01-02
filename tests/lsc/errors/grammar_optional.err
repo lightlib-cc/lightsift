@@ -1,0 +1,6 @@
+tests/lsc/errors/grammar_optional.lss:3:15: error: an optional term and what follows it can both start with 'a': the term through "a", and what follows through [a-z]
+  rule r = { "a"?; [a-z]; };
+                ^
+tests/lsc/errors/grammar_optional.lss:3:18: note: what follows can start with it here
+  rule r = { "a"?; [a-z]; };
+                   ^

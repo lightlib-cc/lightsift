@@ -1,0 +1,2 @@
+# expect: 2:38: a query or fold inside a where or a fold's step: each must be linear in its list or span
+rule r = { l: u8*; check any(l where count(l) == 1); };

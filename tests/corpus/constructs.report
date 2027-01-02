@@ -1,0 +1,24 @@
+unit padded: memory 8, window 13, examined 1
+unit ended: memory 16, window 5, examined 1
+unit flagged: memory 32, window 7, examined 1
+unit absent: memory 16, window 4, examined 1
+unit pair: memory 24, window 64, examined 2
+unit framed: memory 40, window 64, examined 2
+unit numbers: memory 104, window 10, examined 1
+unit crcs: memory 32, window 24, examined 1
+unit listed: memory 212, window 64, examined 1
+unit csv: memory 72, window 14, examined 1
+unit tail: memory 8, window 3, examined 1
+unit words: memory 16, window 5, examined 1
+unit method: memory 8, window 6, examined 1
+unit nested: memory 112, window 7, examined 1
+unit as_error: memory 24, window 6, examined 1
+unit tree: memory 768, window 64, examined 1
+unit chain: memory 96, window 17, examined 1
+unit dropped: memory 16, window 3, examined 1
+unit header: memory 8, window 2, examined 1
+unit semicolon: memory 0, window 1, examined 1
+unit word: memory 16, window 16, examined 1
+protocol walk: memory 8, window 3, with room 5, examined 2
+protocol framed_word: memory 24, window 19, with room 35, examined 1
+protocol rest: memory 0, window 1, with room 1, examined 0

@@ -1,0 +1,6 @@
+tests/lsc/errors/grammar_repeat_range.lss:3:17: error: a repetition's element and what follows it can both start with 'x': the element through [a-z], and what follows through "x"
+  rule r = { [a-z]{1,3}; "x"; };
+                  ^
+tests/lsc/errors/grammar_repeat_range.lss:3:24: note: what follows can start with it here
+  rule r = { [a-z]{1,3}; "x"; };
+                         ^

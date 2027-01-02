@@ -1,0 +1,2 @@
+# expect: 2:12: an unknown escape: a literal takes \r \n \t \0 \\ \" \' and \xHH
+rule r = "a\-b";

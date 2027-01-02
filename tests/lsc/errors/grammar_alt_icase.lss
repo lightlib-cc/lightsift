@@ -1,0 +1,4 @@
+# expect: 3:18: after "Ab", two alternatives can both end there: at most one can
+# i"ab" matches "Ab" as well.
+rule r = i"ab" | "Ab";
+unit u limit 9 = r;

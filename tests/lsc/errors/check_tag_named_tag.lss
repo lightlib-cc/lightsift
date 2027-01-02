@@ -1,0 +1,2 @@
+# expect: 2:19: tag is the C name of the field that says which arm a variant holds: choose another
+rule r = choice { tag: "x"; other: "y"; };

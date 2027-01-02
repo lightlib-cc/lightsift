@@ -1,0 +1,3 @@
+# expect: 3:24: p's n is a range bound or the like, so its argument must be constant
+rule p(n: u64) = [a]{1,n};
+rule r = { k: u8; x: p(k); };

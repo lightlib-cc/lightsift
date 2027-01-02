@@ -1,0 +1,2 @@
+# expect: 2:12: a '-' that joins no range: write \- for the byte
+rule r = [a-];

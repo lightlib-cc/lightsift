@@ -1,0 +1,29 @@
+value #1 document {
+  value: object {
+    members: [
+      {
+        key: "a"@2
+        value: array {
+          items: [
+            number "1"@7
+            number "-2.5e3"@10
+            true_value
+            null_value
+          ]
+        }
+      }
+      {
+        key: "b"@32
+        value: object {
+          members: [
+            {
+              key: "c"@38
+              value: string "d\\u00e9\\n"@43
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
+done

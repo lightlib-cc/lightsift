@@ -1,0 +1,6 @@
+tests/lsc/errors/grammar_stream_end.lss:3:14: error: end, which matches only at the end of its region, is in unit u's own region, and protocol p parses it from the stream, where that region's end isn't known
+  rule r = "a" end;
+               ^~~
+tests/lsc/errors/grammar_stream_end.lss:5:14: note: parsed from the stream here: in[n] would give it an end
+  protocol p { skip u; }
+               ^

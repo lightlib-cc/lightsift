@@ -1,0 +1,4 @@
+# expect: 3:3: expected a statement
+protocol p {
+  42;
+}

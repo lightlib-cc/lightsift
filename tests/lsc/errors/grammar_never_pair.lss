@@ -1,0 +1,5 @@
+# expect: 3:1: rule a never matches: every way through it uses it again before it can end
+# Two rules that can't end without each other.
+rule a = "(" b;
+rule b = a ")";
+unit u limit 9 depth 4 = a;

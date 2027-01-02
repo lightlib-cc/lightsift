@@ -1,0 +1,61 @@
+value #1 block header {
+  name: "c"@0
+  mode: 420
+  uid: 0
+  gid: 0
+  size: 0
+  mtime: 1767259648
+  chksum_raw: "007737\x00 "@148
+  typeflag: 51
+  linkname: ""@157
+  uname: "u"@265
+  gname: "g"@297
+  devmajor: 1
+  devminor: 3
+  prefix: ""@345
+  chksum: 4063
+  byte_sum: 4151
+}
+signal end_of_entry
+release #1 block
+value #2 block header {
+  name: "b"@512
+  mode: 420
+  uid: 0
+  gid: 0
+  size: 0
+  mtime: 1767259648
+  chksum_raw: "007734\x00 "@660
+  typeflag: 52
+  linkname: ""@669
+  uname: "u"@777
+  gname: "g"@809
+  devmajor: 8
+  devminor: 0
+  prefix: ""@857
+  chksum: 4060
+  byte_sum: 4145
+}
+signal end_of_entry
+release #2 block
+value #3 block header {
+  name: "f"@1024
+  mode: 420
+  uid: 0
+  gid: 0
+  size: 0
+  mtime: 1767259648
+  chksum_raw: "006501\x00 "@1172
+  typeflag: 54
+  linkname: ""@1181
+  uname: "u"@1289
+  gname: "g"@1321
+  devmajor: none
+  devminor: none
+  prefix: ""@1369
+  chksum: 3393
+  byte_sum: 3469
+}
+signal end_of_entry
+release #3 block
+done

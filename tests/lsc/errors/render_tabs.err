@@ -1,0 +1,3 @@
+tests/lsc/errors/render_tabs.lss:3:3: error: expected a statement
+  		42;
+  		^~

@@ -1,0 +1,8 @@
+value #1 header {
+  kind: 7
+  len: 5
+}
+value #2 word "hello"@2
+release #2 word
+release #1 header
+done

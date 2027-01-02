@@ -1,0 +1,2 @@
+# expect: 2:15: alternatives with a value and without one: tell them apart with a choice
+rule r = u8 | "x";

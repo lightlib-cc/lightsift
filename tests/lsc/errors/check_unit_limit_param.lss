@@ -1,0 +1,2 @@
+# expect: 2:22: a unit's limit must be constant: literals, consts and enum members
+unit u(n: u64) limit n = bytes[n];

@@ -1,0 +1,2 @@
+# expect: 2:36: unsigned() converts an i64, and this is a u64
+rule r = { a: u8; let b = unsigned(a); };

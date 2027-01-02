@@ -1,0 +1,2 @@
+# expect: 2:15: an enum with no members
+enum e : u8 { }

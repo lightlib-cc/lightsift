@@ -1,0 +1,4 @@
+# expect: 3:16: a repetition whose element can consume nothing: every pass must consume at least one byte, or it could go round forever
+# A repetition of an optional: a pass can consume nothing.
+rule r = ("a"?)*;
+unit u limit 9 = r;

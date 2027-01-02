@@ -1,0 +1,2 @@
+# expect: 2:16: a second parameter named n
+rule r(n: u64, n: u64) = bytes[n];

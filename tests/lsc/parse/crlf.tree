@@ -1,0 +1,2 @@
+(const A 1)
+(rule r (seq "\r\n" u8))

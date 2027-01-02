@@ -1,0 +1,3 @@
+# expect: 3:40: two arms can start with 'x': arm b with nothing, and what follows through "x"; arm a with "x"
+# An arm that matches nothing takes what follows the choice, which arm a starts with.
+unit u limit 9 = { choice { a: "x"; b: empty; }; "x"; };

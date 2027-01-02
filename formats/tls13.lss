@@ -1,0 +1,160 @@
+# TLS 1.3 as a server reads it (RFC 8446): the record layer, handshake
+# framing, and the ClientHello with the extensions a server acts on.
+#
+# Only the syntax is here. Two layers stay out of the grammar:
+#   - Decryption: records after the ServerHello are encrypted, so the program
+#     decrypts each record's data before it feeds the handshake protocol.
+#   - The handshake state machine: which message may come in which state is
+#     a protocol of its own, planned as a later step (ROADMAP.md).
+# The program wires the layers: the data of each handshake record goes,
+# decrypted when it must be, into a second engine that runs `handshake`.
+# That's how handshake messages split across records, or several in one
+# record, come out whole.
+#
+# The <a..b> bounds in RFC 8446's struct notation are the ranges of the
+# sized<...> below, so each line can be checked against the RFC by eye.
+
+enum content_type : u8 {
+  change_cipher_spec = 20;
+  alert              = 21;
+  handshake          = 22;
+  application_data   = 23;
+}
+
+enum handshake_type : u8 {
+  client_hello = 1;
+  server_hello = 2;
+  finished     = 20;
+  key_update   = 24;
+}
+
+enum extension_type : u16 {
+  server_name            = 0;
+  supported_groups       = 10;
+  signature_algorithms   = 13;
+  alpn                   = 16;
+  padding                = 21;
+  pre_shared_key         = 41;
+  early_data             = 42;
+  supported_versions     = 43;
+  cookie                 = 44;
+  psk_key_exchange_modes = 45;
+  key_share              = 51;
+}
+
+const TLS13 = 0x0304;
+
+# --- Records (§5.1) ---------------------------------------------------------
+
+unit record_header limit 5 = {
+  type:    u8;
+  legacy_record_version: u16be;   # §5.1: receivers must ignore it, so nothing checks it
+  length:  u16be;
+  check known_type: type == content_type.change_cipher_spec or type == content_type.alert
+                 or type == content_type.handshake or type == content_type.application_data;
+  check record_size: length <= 2^14 + 256;   # TLSCiphertext's bound; the plaintext bound is the decrypter's
+  check no_empty_handshake: not (type == content_type.handshake and length == 0);
+};
+
+protocol records {
+  while (more) {
+    let header = record_header;
+    deliver header;
+    data(header.length);       # the record's bytes, for the program to route by header.type
+    signal end_of_record;
+  }
+}
+
+# --- Handshake messages (§4) ------------------------------------------------
+
+protocol handshake {
+  while (more) {
+    let message = handshake_message;
+    deliver message;
+  }
+}
+
+unit handshake_message limit 65536 = {
+  msg_type: u8;
+  body: sized<u24be> match (msg_type) {
+    handshake_type.client_hello => client_hello: client_hello;
+    _                           => other: bytes;    # parsed by formats of their own, once written
+  };
+};
+
+rule client_hello = {
+  legacy_version: u16be;
+  check tls12_legacy_version: legacy_version == 0x0303;           # §4.1.2
+  random: bytes[32];
+  legacy_session_id: sized<u8, 0..32> bytes;
+  cipher_suites: sized<u16be, 2..2^16-2> u16be*;                  # an odd length leaves a byte over: REGION
+  legacy_compression_methods: sized<u8, 1..2^8-1> bytes;
+  check null_compression: legacy_compression_methods == "\0";      # §4.1.2: exactly one byte, zero
+  extensions: sized<u16be, 8..2^16-1> client_extension*;
+  check one_of_each: unique(extensions, type);                     # §4.2: no type twice
+  check psk_last: not any(extensions where type == extension_type.pre_shared_key)
+               or last(extensions).type == extension_type.pre_shared_key;   # §4.2.11
+  check offers_tls13: any(extensions where type == extension_type.supported_versions)
+               and any(find(extensions where type == extension_type.supported_versions)
+                       .data.supported_versions where it == TLS13);
+};
+
+rule client_extension = {
+  type: u16be;
+  data: sized<u16be> match (type) {
+    extension_type.server_name            => server_name: server_names;
+    extension_type.supported_groups       => supported_groups: sized<u16be, 2..2^16-1> u16be*;
+    extension_type.signature_algorithms   => signature_algorithms: sized<u16be, 2..2^16-2> u16be*;
+    extension_type.alpn                   => alpn: sized<u16be, 2..2^16-1> protocol_name*;
+    extension_type.padding                => padding: [\0]*;                  # RFC 7685: zeros only
+    extension_type.pre_shared_key         => pre_shared_key: offered_psks;
+    extension_type.early_data             => early_data: empty;               # data must be empty
+    extension_type.supported_versions     => supported_versions: sized<u8, 2..254> u16be*;
+    extension_type.cookie                 => cookie: sized<u16be, 1..2^16-1> bytes;
+    extension_type.psk_key_exchange_modes => psk_modes: sized<u8, 1..255> bytes;
+    extension_type.key_share              => key_share: client_shares;
+    _                                     => unknown: bytes;                  # §4.2: ignore types you don't know
+  };
+};
+
+# RFC 6066 §3. STRICT: one host name, in DNS's letters, digits and hyphens,
+# with no empty label and no trailing dot. Whatever the program logs or
+# routes by is already a clean host name. The RFC's ServerNameList: named
+# server_names, since server_name_list is the C name of a list of server_name.
+rule server_names = {
+  names: sized<u16be, 1..2^16-1> server_name*;
+  check one_name: count(names) == 1;
+};
+
+rule server_name = {
+  name_type: u8;
+  check host_name_type: name_type == 0;
+  host_name: sized<u16be, 1..2^16-1> sep(dns_label, "."){1,127};   # text: the span of the name
+};
+
+rule dns_label = [A-Za-z0-9\-]{1,63};
+
+rule protocol_name = sized<u8, 1..2^8-1> bytes;                   # RFC 7301 §3.1
+
+rule client_shares = {
+  shares: sized<u16be> key_share_entry*;                           # §4.2.8: <0..2^16-1>
+  check one_per_group: unique(shares, group);
+};
+
+rule key_share_entry = {
+  group: u16be;
+  key_exchange: sized<u16be, 1..2^16-1> bytes;
+};
+
+rule offered_psks = {                                              # §4.2.11
+  identities: sized<u16be, 7..2^16-1> psk_identity*;
+  binders:    sized<u16be, 33..2^16-1> psk_binder*;
+  check one_binder_each: count(binders) == count(identities);
+};
+
+rule psk_identity = {
+  identity: sized<u16be, 1..2^16-1> bytes;
+  obfuscated_ticket_age: u32be;
+};
+
+rule psk_binder = sized<u8, 32..255> bytes;

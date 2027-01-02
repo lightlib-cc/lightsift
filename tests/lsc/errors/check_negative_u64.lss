@@ -1,0 +1,2 @@
+# expect: 2:31: a negative constant where a u64 goes
+rule r = { a: u8; let b = a + -1; };

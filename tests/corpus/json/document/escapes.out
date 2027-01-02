@@ -1,0 +1,4 @@
+value #1 document {
+  value: string "\\\"\\\\\\/\\b\\f\\n\\r\\t\\u0041\\uFFFF"@1
+}
+done

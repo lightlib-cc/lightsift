@@ -1,0 +1,2 @@
+# expect: 2:46: two arms with the same key
+rule r(s: span) = match (s) { "ab" => a: u8; "ab" => b: u8; };

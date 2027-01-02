@@ -1,0 +1,3 @@
+# expect: 3:49: two arms with the same key
+enum e : u8 { x = 1; y = 1; }
+rule r = { t: u8; v: match (t) { e.x => a: u8; e.y => b: u16be; }; };

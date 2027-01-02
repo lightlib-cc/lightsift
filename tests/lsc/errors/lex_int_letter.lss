@@ -1,0 +1,2 @@
+# expect: 2:13: a letter right after an integer
+const A = 12k;

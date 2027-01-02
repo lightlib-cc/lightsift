@@ -1,0 +1,2 @@
+# expect: 2:42: s isn't a class
+rule r = { s: bytes[2]; let t = ltrim(s, s); };

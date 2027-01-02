@@ -1,0 +1,4 @@
+# expect: 3:25: an optional term and what follows it can both start with the end of the region: the term through bytes, and the end of the region it's in
+# The end of the region is a token: bytes can start with it, and so can what follows.
+rule r = sized<u8> bytes?;
+unit u limit 9 = r;

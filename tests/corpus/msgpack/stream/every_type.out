@@ -1,0 +1,199 @@
+value #1 document positive_fixint {
+  b: "\x05"@0
+  value: 5
+}
+release #1 document
+value #2 document fixmap {
+  b: "\x81"@1
+  entries: [
+    {
+      key: fixstr {
+        b: "\xa1"@2
+        text: "k"@3
+      }
+      value: positive_fixint {
+        b: "\x01"@4
+        value: 1
+      }
+    }
+  ]
+}
+release #2 document
+value #3 document fixarray {
+  b: "\x92"@5
+  items: [
+    positive_fixint {
+      b: "\x01"@6
+      value: 1
+    }
+    positive_fixint {
+      b: "\x02"@7
+      value: 2
+    }
+  ]
+}
+release #3 document
+value #4 document fixarray {
+  b: "\x90"@8
+  items: []
+}
+release #4 document
+value #5 document fixmap {
+  b: "\x80"@9
+  entries: []
+}
+release #5 document
+value #6 document fixstr {
+  b: "\xa3"@10
+  text: "abc"@11
+}
+release #6 document
+value #7 document fixstr {
+  b: "\xa0"@14
+  text: ""@15
+}
+release #7 document
+value #8 document nil
+release #8 document
+value #9 document false_value
+release #9 document
+value #10 document true_value
+release #10 document
+value #11 document bin8 "ab"@20
+release #11 document
+value #12 document bin16 "ab"@25
+release #12 document
+value #13 document bin32 "ab"@32
+release #13 document
+value #14 document ext8 {
+  size: 2
+  type: 5
+  data: "ab"@37
+}
+release #14 document
+value #15 document ext16 {
+  size: 2
+  type: -5
+  data: "ab"@43
+}
+release #15 document
+value #16 document ext32 {
+  size: 2
+  type: 5
+  data: "ab"@51
+}
+release #16 document
+value #17 document float32 f32 0x3fc00000
+release #17 document
+value #18 document float64 f64 0xc002000000000000
+release #18 document
+value #19 document uint8 255
+release #19 document
+value #20 document uint16 65535
+release #20 document
+value #21 document uint32 4294967295
+release #21 document
+value #22 document uint64 18446744073709551615
+release #22 document
+value #23 document int8 -128
+release #23 document
+value #24 document int16 -32768
+release #24 document
+value #25 document int32 -2147483648
+release #25 document
+value #26 document int64 -9223372036854775808
+release #26 document
+value #27 document fixext1 {
+  type: 1
+  data: "a"@107
+}
+release #27 document
+value #28 document fixext2 {
+  type: 1
+  data: "ab"@110
+}
+release #28 document
+value #29 document fixext4 {
+  type: 1
+  data: "abcd"@114
+}
+release #29 document
+value #30 document fixext8 {
+  type: 1
+  data: "aaaaaaaa"@120
+}
+release #30 document
+value #31 document fixext16 {
+  type: -1
+  data: "aaaaaaaaaaaaaaaa"@130
+}
+release #31 document
+value #32 document str8 "abc"@148
+release #32 document
+value #33 document str16 "abc"@154
+release #33 document
+value #34 document str32 "abc"@162
+release #34 document
+value #35 document array16 {
+  n: 1
+  items: [
+    positive_fixint {
+      b: "\x01"@168
+      value: 1
+    }
+  ]
+}
+release #35 document
+value #36 document array32 {
+  n: 1
+  items: [
+    positive_fixint {
+      b: "\x01"@174
+      value: 1
+    }
+  ]
+}
+release #36 document
+value #37 document map16 {
+  n: 1
+  entries: [
+    {
+      key: positive_fixint {
+        b: "\x01"@178
+        value: 1
+      }
+      value: positive_fixint {
+        b: "\x02"@179
+        value: 2
+      }
+    }
+  ]
+}
+release #37 document
+value #38 document map32 {
+  n: 1
+  entries: [
+    {
+      key: positive_fixint {
+        b: "\x01"@185
+        value: 1
+      }
+      value: positive_fixint {
+        b: "\x02"@186
+        value: 2
+      }
+    }
+  ]
+}
+release #38 document
+value #39 document negative_fixint {
+  b: "\xe0"@187
+  value: -32
+}
+release #39 document
+value #40 document negative_fixint {
+  b: "\xff"@188
+  value: -1
+}
+release #40 document
+done

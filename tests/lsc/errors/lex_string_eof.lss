@@ -1,0 +1,2 @@
+# expect: 2:10: a string that doesn't end on its line
+rule r = "no end

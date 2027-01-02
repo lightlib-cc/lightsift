@@ -1,0 +1,2 @@
+# expect: 2:10: a class of no bytes, which matches nothing
+rule r = [^\x00-\xff];

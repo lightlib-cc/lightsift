@@ -1,0 +1,4 @@
+# expect: 4:24: q's m is a range bound or the like, so its argument must be constant
+rule p(n: u64) = [a]{1,n};
+rule q(m: u64) = p(m);
+rule r = { k: u8; x: q(k); };

@@ -1,0 +1,8 @@
+value #1 flagged {
+  flags: 2
+  wide: none
+  narrow: 5
+  extra: "ab"@2
+  w: 0
+}
+done

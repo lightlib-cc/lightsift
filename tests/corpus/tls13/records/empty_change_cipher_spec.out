@@ -1,0 +1,8 @@
+value #1 record_header {
+  type: 20
+  legacy_record_version: 771
+  length: 0
+}
+signal end_of_record
+release #1 record_header
+done

@@ -1,0 +1,2 @@
+# expect: 2:29: a sequence with two values: give each a name in a record
+rule r = "<" span([a]+) "," bytes[2] ">";

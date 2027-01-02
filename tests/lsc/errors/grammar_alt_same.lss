@@ -1,0 +1,4 @@
+# expect: 3:17: after "ab", two alternatives can both end there: at most one can
+# The same literal twice.
+rule r = "ab" | "ab";
+unit u limit 9 = r;

@@ -1,0 +1,3 @@
+# expect: 3:35: the elements have no field b: a key is a field's name, or it
+rule p = { a: u8; };
+rule r = { l: p*; check unique(l, b); };

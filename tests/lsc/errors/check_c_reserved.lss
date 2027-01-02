@@ -1,0 +1,2 @@
+# expect: 2:12: a name C reserves: it starts with _ and a capital letter, or with __
+rule r = { _Size: u8; };

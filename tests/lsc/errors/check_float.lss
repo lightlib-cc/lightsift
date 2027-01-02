@@ -1,0 +1,2 @@
+# expect: 2:28: a float used in an expression: floats are read and handed over, not computed with
+rule r = { f: f32be; check f == 1; };

@@ -1,0 +1,4 @@
+# expect: 3:28: a repetition whose element can consume nothing: every pass must consume at least one byte, or it could go round forever
+# bytes until can be empty.
+rule r = (bytes until("x"))*;
+unit u limit 9 = r;

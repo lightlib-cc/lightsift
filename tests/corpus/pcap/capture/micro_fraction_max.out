@@ -1,0 +1,23 @@
+value #1 file_header {
+  magic: 2712847316
+  byte_order: 1
+  nanoseconds: false
+  version_major: 2
+  version_minor: 4
+  thiszone: 0
+  sigfigs: 0
+  snaplen: 65535
+  network: 1
+  link_type: 1
+}
+value #2 record_header {
+  ts_sec: 1700000000
+  ts_frac: 999999
+  incl_len: 4
+  orig_len: 4
+}
+data @40+4
+signal end_of_packet
+release #2 record_header
+release #1 file_header
+done

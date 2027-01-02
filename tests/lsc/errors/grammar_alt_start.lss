@@ -1,0 +1,4 @@
+# expect: 3:18: two alternatives can start with 'x': this one with "x"; the other through [a-z]
+# Two alternatives start with the same byte, one through a class.
+rule r = [a-z] | "x";
+unit u limit 9 = r;

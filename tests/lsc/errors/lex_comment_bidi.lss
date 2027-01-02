@@ -1,0 +1,2 @@
+# expect: 2:3: a Unicode bidirectional control, which can make a line read in another order
+# ‮ reversed

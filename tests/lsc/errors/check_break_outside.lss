@@ -1,0 +1,2 @@
+# expect: 2:14: break outside a loop or while
+protocol p { break; }

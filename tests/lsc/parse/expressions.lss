@@ -1,0 +1,34 @@
+# Expressions: how operators group, loosest first, and every kind of primary.
+# The tree shows each operation in prefix form, (op a b).
+
+const OR_AND   = a or b and c or not d;          # and binds tighter than or
+const NOT_EQ   = not a == b;                     # not takes a comparison
+const EQ_REL   = a == b < c;                     # comparisons below equality
+const IEQ      = s ~= "Chunked" == true;
+const IN       = c in [a-z] == true;
+const ADD_MUL  = 1 + 2 * 3 - 4 / 5 % 6;
+const MUL_BITS = a * b & c << 2 >> 1;            # the bit operators bind tighter
+const NEG      = -a * -b;
+const POW      = -2^3^2;                         # ^ is right-associative, above unary minus
+const POW_SUM  = 2^16 - 2;
+const GROUP    = (1 + 2) * 3;
+const IF_EXPR  = if a then 1 else if b then 2 else 3;
+const IF_IN    = 1 + (if a then 2 else 3);
+const LEFT     = a - b - c;                      # binary operators group to the left
+
+const INTEGERS = 0 + 7 + 0x1F + 0xffffffffffffffff + 18446744073709551615;
+const CHARS    = 'a' + '\n' + '\x00' + '\'' + '"';
+const STRINGS  = "plain" + "\r\n\t\\\"\0" + "\x7f\xff" + "é";
+const WORDS    = it + acc + index + matched + left + more;
+const BOOLS    = true and not false;
+
+const PATH     = a.b.c;
+const CALLS    = g(1) + h(a, b + 1) + k(f(x));
+const WHERE    = count(fields where name ~= "host");
+const SUBSCRIPTS = s[0] + s[i + 1].x + f(x)[2];
+const AS       = raw as dec{1,20} + 1;           # as binds tighter than +
+const AS_GROUP = a.b as (hex{1,8} [ ]*) * 2;
+const AS_QUANT = s as u16be{2} * 2 + s as u8? + x as {n: u8;};   # ? and {m,n} are the term's
+const AS_LIST  = s as (u16be*) + s as sep(u8, ","){1,4};
+const IS       = b is header and b.header.size == 0;
+const CLASS    = c in [\x00-\x1f\x7f] or c in printable or ltrim(s, [\t ]) == s;

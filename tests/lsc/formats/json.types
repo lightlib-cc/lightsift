@@ -1,0 +1,29 @@
+struct json_member_list 16 8
+  0 8 const json_member *items
+  8 4 uint32_t count
+  12 4 uint32_t _pad
+struct json_object 16 8
+  0 16 json_member_list members
+struct json_value_list 16 8
+  0 8 const json_value *items
+  8 4 uint32_t count
+  12 4 uint32_t _pad
+struct json_array 16 8
+  0 16 json_value_list items
+struct json_value 24 8
+  0 4 uint32_t tag
+  4 4 uint8_t _pad0[4]
+  8 16 union
+  . 8 16 json_object object
+  . 8 16 json_array array
+  . 8 16 ls_bytes string
+  . 8 16 ls_bytes number
+  . - - true_value
+  . - - false_value
+  . - - null_value
+struct json_member 40 8
+  0 16 ls_bytes key
+  16 24 json_value value
+struct json_document 24 8
+  0 24 json_value value
+unit document json_document

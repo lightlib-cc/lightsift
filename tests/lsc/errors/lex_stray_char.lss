@@ -1,0 +1,2 @@
+# expect: 2:11: a character that starts no token
+const A = $1;

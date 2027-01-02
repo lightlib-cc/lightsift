@@ -1,0 +1,6 @@
+tests/lsc/errors/grammar_alt_after_prefix.lss:3:22: error: after "a", two alternatives can go on with 'x': this one with "a" then [x-z]; the other with "a" then [a-z]
+  rule r = "a" [a-z] | "a" [x-z];
+                       ^
+tests/lsc/errors/grammar_alt_after_prefix.lss:3:14: note: the other starts with it here
+  rule r = "a" [a-z] | "a" [x-z];
+               ^

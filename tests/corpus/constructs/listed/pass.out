@@ -1,0 +1,16 @@
+value #1 listed {
+  n: 3
+  items: [
+    5
+    12
+    7
+  ]
+  head: 5
+  tail: 7
+  second: 12
+  all_small: true
+  any_zero: false
+  evens: 1
+  big: 12
+}
+done

@@ -1,0 +1,2 @@
+# expect: 2:14: a unit's limit is at least one byte
+unit u limit 0 = "x";

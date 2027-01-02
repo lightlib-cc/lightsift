@@ -1,0 +1,4 @@
+# expect: 3:22: after "a", two alternatives can go on with 'x': this one with "a" then [x-z]; the other with "a" then [a-z]
+# Alternatives that share "a" are told apart after it, but not by two classes.
+rule r = "a" [a-z] | "a" [x-z];
+unit u limit 9 = r;

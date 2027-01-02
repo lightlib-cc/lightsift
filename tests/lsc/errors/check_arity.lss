@@ -1,0 +1,2 @@
+# expect: 2:33: length takes 1 argument
+rule r = { a: bytes[4]; let n = length(a, a); };

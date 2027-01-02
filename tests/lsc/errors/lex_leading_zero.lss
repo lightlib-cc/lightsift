@@ -1,0 +1,2 @@
+# expect: 2:11: a decimal integer that starts with 0: write 0x for hex
+const A = 012;

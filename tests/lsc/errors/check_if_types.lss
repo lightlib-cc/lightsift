@@ -1,0 +1,2 @@
+# expect: 2:27: two types where one goes: a u64 and a span
+rule r = { a: u8; let x = if a == 1 then 1 else "x"; };

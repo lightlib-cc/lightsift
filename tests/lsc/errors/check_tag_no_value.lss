@@ -1,0 +1,3 @@
+# expect: 3:27: the tag a holds no value: test it with is
+rule v = choice { a: "a"; b: u8; };
+rule r = { x: v; let y = x.a; };

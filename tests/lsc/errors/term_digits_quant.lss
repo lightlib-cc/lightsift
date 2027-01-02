@@ -1,0 +1,2 @@
+# expect: 2:18: a second quantifier: put the term in parentheses first
+rule r = dec{1,2}?;

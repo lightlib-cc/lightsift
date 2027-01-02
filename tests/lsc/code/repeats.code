@@ -1,0 +1,40 @@
+func 0 unit runs
+  PLACE record runs
+  SCAN_SET [a-z] more [] {1,1} runs.first
+  SCAN [a-z] more [a-z] {0,1}
+  LIT "-"
+  SCAN [a-z] more [a-z] {0,-}
+  LIT "-"
+  SCAN [a-z] more [a-z] {1,-}
+  LIT "-"
+  SCAN [a-z] more [a-z] {2,4}
+  LIT "-"
+  SCAN_SET [a-z] more [] {3,3} runs.word
+  INT u8
+  SET runs.n
+  GET up 0 runs.n
+  SCAN_SET [a-z] more [a-w] {pop} runs.counted
+  LIST list t0
+  GET up 0 runs.n
+  REP [x] more [x] {pop}
+    ELEM
+    LIT "x"
+    INT u8
+    SET t0.0
+    ELEM_END
+  LIST_END
+  SET runs.items
+  REP [y] more [y] {0,1}
+    LIT "y"
+    INT u8
+    SET runs.maybe
+    PRESENT runs.has_maybe
+  CONST bool 0
+  REP [z] more [z] {0,1}
+    LIT "z"
+    DROP
+    CONST bool 1
+  SET runs.flag
+  LIT ";"
+  OUT
+  RET

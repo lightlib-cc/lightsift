@@ -1,0 +1,2 @@
+# expect: 2:10: an empty class, which matches nothing
+rule r = [];  # nothing

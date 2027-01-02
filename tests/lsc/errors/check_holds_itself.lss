@@ -1,0 +1,2 @@
+# expect: 2:20: r holds itself: a rule whose value holds itself must be a record, a choice or a match, which C can point to
+rule r = sized<u8> r?;

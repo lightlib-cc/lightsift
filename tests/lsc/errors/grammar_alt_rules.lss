@@ -1,0 +1,7 @@
+# expect: 6:14: two alternatives can start with 'x': this one through b > c > [w-z]; the other through a > "x"
+# The same, each through rules: both paths are named.
+rule a = "x" [a-z];
+rule b = c;
+rule c = [w-z];
+rule r = a | b;
+unit u limit 9 = r;

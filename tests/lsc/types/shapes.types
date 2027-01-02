@@ -1,0 +1,132 @@
+struct shapes_point_label 24 8
+  0 16 ls_bytes text
+  16 1 bool has_width
+  17 3 uint8_t _pad0[3]
+  20 4 uint32_t width
+struct shapes_point 120 8
+  0 2 int16_t x
+  2 2 int16_t y
+  4 4 uint8_t _pad0[4]
+  8 8 double big
+  16 4 float small
+  20 4 uint8_t _pad1[4]
+  24 16 ls_bytes verb
+  40 1 bool flag
+  41 7 uint8_t _pad2[7]
+  48 16 ls_bytes word
+  64 24 shapes_point_label label
+  88 1 uint8_t angled
+  89 7 uint8_t _pad3[7]
+  96 8 int64_t sum
+  104 8 int64_t back
+  112 1 bool wide
+  113 7 uint8_t _pad4[7]
+struct shapes_u8_list 16 8
+  0 8 const uint8_t *items
+  8 4 uint32_t count
+  12 4 uint32_t _pad
+struct shapes_bytes_list 16 8
+  0 8 const ls_bytes *items
+  8 4 uint32_t count
+  12 4 uint32_t _pad
+struct shapes_point_list 16 8
+  0 8 const shapes_point *items
+  8 4 uint32_t count
+  12 4 uint32_t _pad
+struct shapes_u16_list 16 8
+  0 8 const uint16_t *items
+  8 4 uint32_t count
+  12 4 uint32_t _pad
+struct shapes_u16_list_list 16 8
+  0 8 const shapes_u16_list *items
+  8 4 uint32_t count
+  12 4 uint32_t _pad
+struct shapes_u8_opt 2 1
+  0 1 bool has
+  1 1 uint8_t value
+struct shapes_u8_opt_list 16 8
+  0 8 const shapes_u8_opt *items
+  8 4 uint32_t count
+  12 4 uint32_t _pad
+struct shapes_lists 80 8
+  0 16 shapes_u8_list bytes_
+  16 16 shapes_bytes_list words
+  32 16 shapes_point_list points
+  48 16 shapes_u16_list_list grid
+  64 16 shapes_u8_opt_list maybe
+struct shapes_regions 112 8
+  0 1 uint8_t n
+  1 1 bool seen
+  2 1 bool has_extra
+  3 1 uint8_t _pad0[1]
+  4 4 uint32_t extra
+  8 80 shapes_lists inner
+  88 16 ls_bytes text
+  104 8 uint64_t number
+struct shapes_shape_box 2 1
+  0 1 uint8_t w
+  1 1 uint8_t h
+struct shapes_shape 8 4
+  0 4 uint32_t tag
+  4 2 union
+  . 4 1 uint8_t dot
+  . 4 2 shapes_shape_box box
+  . - - none
+  6 2 uint8_t _pad0[2]
+struct shapes_by_key_value_pair 4 2
+  0 2 uint16_t a
+  2 2 uint16_t b
+struct shapes_by_key_value 24 8
+  0 4 uint32_t tag
+  4 4 uint8_t _pad0[4]
+  8 16 union
+  . 8 1 uint8_t small
+  . 8 4 shapes_by_key_value_pair pair
+  . 8 16 ls_bytes other
+struct shapes_mode 4 4
+  0 4 uint32_t tag
+  . - - on
+  . - - off
+struct shapes_by_key 40 8
+  0 1 uint8_t key
+  1 7 uint8_t _pad0[7]
+  8 24 shapes_by_key_value value
+  32 4 shapes_mode mode
+  36 4 uint8_t _pad1[4]
+struct shapes_tree 32 8
+  0 1 uint8_t value
+  1 1 bool has_low
+  2 6 uint8_t _pad0[6]
+  8 8 const shapes_tree *low
+  16 1 bool has_high
+  17 7 uint8_t _pad1[7]
+  24 8 const shapes_tree *high
+struct shapes_node_list 16 8
+  0 8 const shapes_node *items
+  8 4 uint32_t count
+  12 4 uint32_t _pad
+struct shapes_node 24 8
+  0 1 uint8_t value
+  1 7 uint8_t _pad0[7]
+  8 16 shapes_node_list children
+struct shapes_odd 16 8
+  0 1 uint8_t n
+  1 1 bool has_next
+  2 6 uint8_t _pad0[6]
+  8 8 const shapes_even *next
+struct shapes_even 24 8
+  0 1 uint8_t n
+  1 1 bool has_next
+  2 6 uint8_t _pad0[6]
+  8 16 shapes_odd next
+unit point_unit shapes_point
+unit lists_unit shapes_lists
+unit regions_unit shapes_regions
+unit shape_unit shapes_shape
+unit by_key_unit shapes_by_key
+unit tree_unit shapes_tree
+unit node_unit shapes_node
+unit even_unit shapes_even
+unit crlf_unit void
+unit flag_unit bool
+unit maybe_unit shapes_u8_opt

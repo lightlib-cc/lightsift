@@ -1,0 +1,8 @@
+# What ./configure and ninja make
+/build/
+/build.ninja
+/.ninja_log
+/.ninja_deps
+ROADMAP.md
+docs/
+examples/

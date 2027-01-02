@@ -1,0 +1,2 @@
+# expect: 2:13: a '-' that ends a range: write \- for the byte
+rule r = [!--];

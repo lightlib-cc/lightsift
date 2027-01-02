@@ -1,0 +1,234 @@
+func 0 unit document
+  PLACE record document
+  CALL 1 (rule ws)
+  INTO document.value
+  CALL 2 (rule value)
+  OUT
+  CALL 1 (rule ws)
+  OUT
+  RET
+
+func 1 rule ws
+  SCAN [\t\n\r ] more [\t\n\r ] {0,-}
+  RET
+
+func 2 rule value -> current variant value
+  ALT depth 0
+    ["]:
+      TAG value.tag 2
+      CALL 3 (rule string)
+      SET value.string
+    [-0-9]:
+      TAG value.tag 3
+      MARK
+      CALL 4 (rule number)
+      SPAN
+      SET value.number
+    [[]:
+      TAG value.tag 1
+      INTO value.array
+      CALL 5 (rule array)
+      OUT
+    [f]:
+      TAG value.tag 5
+      LIT "false"
+    [n]:
+      TAG value.tag 6
+      LIT "null"
+    [t]:
+      TAG value.tag 4
+      LIT "true"
+    [{]:
+      TAG value.tag 0
+      INTO value.object
+      CALL 6 (rule object)
+      OUT
+  RET
+
+func 3 rule string -> push
+  LIT "\""
+  MARK
+  REP [ !#-\x7f\xc2-\xf4] more [ !#-\x7f\xc2-\xf4] {0,-}
+    CALL 7 (rule char)
+  SPAN
+  LIT "\""
+  RET
+
+func 4 rule number
+  REP [-] more [-] {0,1}
+    LIT "-"
+  CALL 8 (rule int)
+  REP [.] more [.] {0,1}
+    CALL 9 (rule frac)
+  REP [Ee] more [Ee] {0,1}
+    CALL 10 (rule exp)
+  RET
+
+func 5 rule array -> current record array
+  LIT "["
+  CALL 1 (rule ws)
+  LIST list t2
+  REP ["-0-9[fnt{] more [] {0,1}
+    ELEM
+    INTO t2.0
+    CALL 2 (rule value)
+    OUT
+    CALL 1 (rule ws)
+    ELEM_END
+    REP [,] more [,] {0,99999}
+      LIT ","
+      CALL 1 (rule ws)
+      ELEM
+      INTO t2.0
+      CALL 2 (rule value)
+      OUT
+      CALL 1 (rule ws)
+      ELEM_END
+  LIST_END
+  SET array.items
+  LIT "]"
+  RET
+
+func 6 rule object -> current record object
+  LIT "{"
+  CALL 1 (rule ws)
+  LIST list t0
+  REP ["] more [] {0,1}
+    ELEM
+    INTO t0.0
+    CALL 11 (rule member)
+    OUT
+    ELEM_END
+    REP [,] more [,] {0,9999}
+      LIT ","
+      CALL 1 (rule ws)
+      ELEM
+      INTO t0.0
+      CALL 11 (rule member)
+      OUT
+      ELEM_END
+  LIST_END
+  SET object.members
+  LIT "}"
+  GET up 0 object.members
+  UNIQUE member.key
+  CHECK unique_keys
+  RET
+
+func 7 rule char
+  ALT depth 0
+    [ !#-[\]-\x7f]:
+      SCAN [ !#-[\]-\x7f] more [] {1,1}
+    [\\]:
+      LIT "\\"
+      CALL 12 (rule escape)
+    [\xc2-\xf4]:
+      CALL 13 (rule utf8)
+  RET
+
+func 8 rule int
+  ALT depth 0
+    [0]:
+      LIT "0"
+    [1-9]:
+      SCAN [1-9] more [] {1,1}
+      SCAN [0-9] more [0-9] {0,-}
+  RET
+
+func 9 rule frac
+  LIT "."
+  SCAN [0-9] more [0-9] {1,-}
+  RET
+
+func 10 rule exp
+  SCAN [Ee] more [] {1,1}
+  SCAN [+-] more [+-] {0,1}
+  SCAN [0-9] more [0-9] {1,-}
+  RET
+
+func 11 rule member -> current record member
+  CALL 14 (rule key)
+  SET member.key
+  CALL 1 (rule ws)
+  LIT ":"
+  CALL 1 (rule ws)
+  INTO member.value
+  CALL 2 (rule value)
+  OUT
+  CALL 1 (rule ws)
+  RET
+
+func 12 rule escape
+  ALT depth 0
+    ["/\\bfnrt]:
+      SCAN ["/\\bfnrt] more [] {1,1}
+    [u]:
+      LIT "u"
+      CALL 15 (rule unicode_escape)
+  RET
+
+func 13 rule utf8
+  ALT depth 0
+    [\xc2-\xdf]:
+      SCAN [\xc2-\xdf] more [] {1,1}
+      SCAN [\x80-\xbf] more [] {1,1}
+    [\xe0]:
+      LIT "\xe0"
+      SCAN [\xa0-\xbf] more [] {1,1}
+      SCAN [\x80-\xbf] more [] {1,1}
+    [\xe1-\xec\xee\xef]:
+      SCAN [\xe1-\xec\xee\xef] more [] {1,1}
+      SCAN [\x80-\xbf] more [\x80-\xbf] {2,2}
+    [\xed]:
+      LIT "\xed"
+      SCAN [\x80-\x9f] more [] {1,1}
+      SCAN [\x80-\xbf] more [] {1,1}
+    [\xf0]:
+      LIT "\xf0"
+      SCAN [\x90-\xbf] more [] {1,1}
+      SCAN [\x80-\xbf] more [\x80-\xbf] {2,2}
+    [\xf1-\xf3]:
+      SCAN [\xf1-\xf3] more [] {1,1}
+      SCAN [\x80-\xbf] more [\x80-\xbf] {3,3}
+    [\xf4]:
+      LIT "\xf4"
+      SCAN [\x80-\x8f] more [] {1,1}
+      SCAN [\x80-\xbf] more [\x80-\xbf] {2,2}
+  RET
+
+func 14 rule key -> push
+  LIT "\""
+  MARK
+  REP [ !#-[\]-\x7f\xc2-\xf4] more [ !#-[\]-\x7f\xc2-\xf4] {0,-}
+    ALT depth 0
+      [ !#-[\]-\x7f]:
+        SCAN [ !#-[\]-\x7f] more [] {1,1}
+      [\xc2-\xf4]:
+        CALL 13 (rule utf8)
+  SPAN
+  LIT "\""
+  RET
+
+func 15 rule unicode_escape
+  ALT depth 0
+    [0-9A-CEFa-cef]:
+      SCAN [0-9A-CEFa-cef] more [] {1,1}
+      SCAN [0-9A-Fa-f] more [] {3,3}
+    [Dd]:
+      SCAN [Dd] more [] {1,1}
+      CALL 16 (rule after_d)
+  RET
+
+func 16 rule after_d
+  ALT depth 0
+    [0-7]:
+      SCAN [0-7] more [] {1,1}
+      SCAN [0-9A-Fa-f] more [] {2,2}
+    [89ABab]:
+      SCAN [89ABab] more [] {1,1}
+      SCAN [0-9A-Fa-f] more [0-9A-Fa-f] {2,2}
+      LIT "\\u"
+      SCAN [Dd] more [] {1,1}
+      SCAN [C-Fc-f] more [] {1,1}
+      SCAN [0-9A-Fa-f] more [] {2,2}
+  RET

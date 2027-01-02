@@ -1,0 +1,17 @@
+# Class declarations: ranges, escapes, negation, unions and differences.
+# The tree writes a class back as its ranges in order: [a-c] for a b c, [ab]
+# for two bytes in a row.
+
+class lower   = [a-z];
+class pair    = [ab];
+class three   = [abc];
+class escapes = [\t\n\r\0\\\]\-\^\x7f];
+class dash    = [\-a-c];
+class end_dash = [a\-];
+class caret   = [a^];
+class all     = [\x00-\xff];
+class not_ctl = [^\x00-\x1f\x7f];
+class names   = lower + pair;
+class minus   = all - lower - [0-9];
+class mixed   = [ -~] - ["\\] + [\t];
+class every   = any - [\0];

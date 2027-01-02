@@ -1,0 +1,6 @@
+tests/lsc/errors/check_duplicate_param.lss:2:16: error: a second parameter named n
+  rule r(n: u64, n: u64) = bytes[n];
+                 ^
+tests/lsc/errors/check_duplicate_param.lss:2:8: note: the first is here
+  rule r(n: u64, n: u64) = bytes[n];
+         ^

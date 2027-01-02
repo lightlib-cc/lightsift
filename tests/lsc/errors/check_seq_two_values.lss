@@ -1,0 +1,2 @@
+# expect: 2:13: a sequence with two values: give each a name in a record
+rule r = u8 u16be;

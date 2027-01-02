@@ -1,0 +1,2 @@
+# expect: 2:30: match decides by an integer, a bool or a span, not a list
+rule r = { t: u8*; v: match (t) { 1 => a: u8; }; };

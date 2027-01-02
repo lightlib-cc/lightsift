@@ -1,0 +1,19 @@
+value #1 request_head {
+  method: "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM"@0
+  target: "/"@33
+  minor: 1
+  fields: [
+    {
+      name: "Host"@45
+      raw: " a"@50
+      value: "a"@51
+    }
+  ]
+  te_count: 0
+  cl_count: 0
+  chunked: false
+  content_length: 0
+}
+signal end_of_message
+release #1 request_head
+done

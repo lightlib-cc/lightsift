@@ -1,0 +1,401 @@
+func 0 unit record_header
+  PLACE record record_header
+  INT u8
+  SET record_header.type
+  INT u16be
+  SET record_header.legacy_record_version
+  INT u16be
+  SET record_header.length
+  GET up 0 record_header.type
+  CONST u64 20
+  EQ u64
+  IF
+    then:
+      CONST bool 1
+    else:
+      GET up 0 record_header.type
+      CONST u64 21
+      EQ u64
+  IF
+    then:
+      CONST bool 1
+    else:
+      GET up 0 record_header.type
+      CONST u64 22
+      EQ u64
+  IF
+    then:
+      CONST bool 1
+    else:
+      GET up 0 record_header.type
+      CONST u64 23
+      EQ u64
+  CHECK known_type
+  GET up 0 record_header.length
+  CONST u64 16640
+  LE u64
+  CHECK record_size
+  GET up 0 record_header.type
+  CONST u64 22
+  EQ u64
+  IF
+    then:
+      GET up 0 record_header.length
+      CONST u64 0
+      EQ u64
+    else:
+      CONST bool 0
+  NOT
+  CHECK no_empty_handshake
+  OUT
+  RET
+
+func 1 protocol records
+  LOOP
+    MORE
+    IF
+      then:
+        SCOPE 1
+          UNIT record_header -> u0
+          DELIVER u0
+          UREF u0
+          FIELD record_header.length
+          DATA
+          SIGNAL 0
+      else:
+        BREAK 2
+  RET
+
+func 2 protocol handshake
+  LOOP
+    MORE
+    IF
+      then:
+        SCOPE 1
+          UNIT handshake_message -> u0
+          DELIVER u0
+      else:
+        BREAK 2
+  RET
+
+func 3 unit handshake_message
+  PLACE record handshake_message
+  INT u8
+  SET handshake_message.msg_type
+  SIZED u24be 0..18446744073709551615
+  INTO handshake_message.body
+  GET up 1 handshake_message.msg_type
+  SWITCH default
+    case 1:
+      TAG handshake_message_body.tag 0
+      INTO handshake_message_body.client_hello
+      CALL 4 (rule client_hello)
+      OUT
+    default:
+      TAG handshake_message_body.tag 1
+      REST
+      SET handshake_message_body.other
+  OUT
+  REGION_END
+  OUT
+  RET
+
+func 4 rule client_hello -> current record client_hello
+  INT u16be
+  SET client_hello.legacy_version
+  GET up 0 client_hello.legacy_version
+  CONST u64 771
+  EQ u64
+  CHECK tls12_legacy_version
+  CONST u64 32
+  BYTES
+  SET client_hello.random
+  SIZED u8 0..32
+  REST
+  SET client_hello.legacy_session_id
+  REGION_END
+  SIZED u16be 2..65534
+  LIST list t1
+  REP [\x00-\xff] more [\x00-\xff] {0,-}
+    ELEM
+    INT u16be
+    SET t1.0
+    ELEM_END
+  LIST_END
+  SET client_hello.cipher_suites
+  REGION_END
+  SIZED u8 1..255
+  REST
+  SET client_hello.legacy_compression_methods
+  REGION_END
+  GET up 0 client_hello.legacy_compression_methods
+  EQ_LIT "\x00"
+  CHECK null_compression
+  SIZED u16be 8..65535
+  LIST list t14
+  REP [\x00-\xff] more [\x00-\xff] {0,-}
+    ELEM
+    INTO t14.0
+    CALL 5 (rule client_extension)
+    OUT
+    ELEM_END
+  LIST_END
+  SET client_hello.extensions
+  REGION_END
+  GET up 0 client_hello.extensions
+  UNIQUE client_extension.type
+  CHECK one_of_each
+  GET up 0 client_hello.extensions
+  QUERY any
+    IT
+    FIELD client_extension.type
+    CONST u64 41
+    EQ u64
+  NOT
+  IF
+    then:
+      CONST bool 1
+    else:
+      GET up 0 client_hello.extensions
+      LAST
+      FIELD client_extension.type
+      CONST u64 41
+      EQ u64
+  CHECK psk_last
+  GET up 0 client_hello.extensions
+  QUERY any
+    IT
+    FIELD client_extension.type
+    CONST u64 43
+    EQ u64
+  IF
+    then:
+      GET up 0 client_hello.extensions
+      QUERY find
+        IT
+        FIELD client_extension.type
+        CONST u64 43
+        EQ u64
+      FIELD client_extension.data
+      ARM 7
+      QUERY any
+        IT
+        CONST u64 772
+        EQ u64
+    else:
+      CONST bool 0
+  CHECK offers_tls13
+  RET
+
+func 5 rule client_extension -> current record client_extension
+  INT u16be
+  SET client_extension.type
+  SIZED u16be 0..18446744073709551615
+  INTO client_extension.data
+  GET up 1 client_extension.type
+  SWITCH default
+    case 0:
+      TAG client_extension_data.tag 0
+      INTO client_extension_data.server_name
+      CALL 6 (rule server_names)
+      OUT
+    case 10:
+      TAG client_extension_data.tag 1
+      SIZED u16be 2..65535
+      LIST list t1
+      REP [\x00-\xff] more [\x00-\xff] {0,-}
+        ELEM
+        INT u16be
+        SET t1.0
+        ELEM_END
+      LIST_END
+      SET client_extension_data.supported_groups
+      REGION_END
+    case 13:
+      TAG client_extension_data.tag 2
+      SIZED u16be 2..65534
+      LIST list t1
+      REP [\x00-\xff] more [\x00-\xff] {0,-}
+        ELEM
+        INT u16be
+        SET t1.0
+        ELEM_END
+      LIST_END
+      SET client_extension_data.signature_algorithms
+      REGION_END
+    case 16:
+      TAG client_extension_data.tag 3
+      SIZED u16be 2..65535
+      LIST list t5
+      REP [\x00-\xff] more [\x00-\xff] {0,-}
+        ELEM
+        CALL 7 (rule protocol_name)
+        SET t5.0
+        ELEM_END
+      LIST_END
+      SET client_extension_data.alpn
+      REGION_END
+    case 21:
+      TAG client_extension_data.tag 4
+      SCAN_SET [\x00] more [\x00] {0,-} client_extension_data.padding
+    case 41:
+      TAG client_extension_data.tag 5
+      INTO client_extension_data.pre_shared_key
+      CALL 8 (rule offered_psks)
+      OUT
+    case 42:
+      TAG client_extension_data.tag 6
+    case 43:
+      TAG client_extension_data.tag 7
+      SIZED u8 2..254
+      LIST list t1
+      REP [\x00-\xff] more [\x00-\xff] {0,-}
+        ELEM
+        INT u16be
+        SET t1.0
+        ELEM_END
+      LIST_END
+      SET client_extension_data.supported_versions
+      REGION_END
+    case 44:
+      TAG client_extension_data.tag 8
+      SIZED u16be 1..65535
+      REST
+      SET client_extension_data.cookie
+      REGION_END
+    case 45:
+      TAG client_extension_data.tag 9
+      SIZED u8 1..255
+      REST
+      SET client_extension_data.psk_modes
+      REGION_END
+    case 51:
+      TAG client_extension_data.tag 10
+      INTO client_extension_data.key_share
+      CALL 9 (rule client_shares)
+      OUT
+    default:
+      TAG client_extension_data.tag 11
+      REST
+      SET client_extension_data.unknown
+  OUT
+  REGION_END
+  RET
+
+func 6 rule server_names -> current record server_names
+  SIZED u16be 1..65535
+  LIST list t3
+  REP [\x00-\xff] more [\x00-\xff] {0,-}
+    ELEM
+    INTO t3.0
+    CALL 10 (rule server_name)
+    OUT
+    ELEM_END
+  LIST_END
+  SET server_names.names
+  REGION_END
+  GET up 0 server_names.names
+  COUNT
+  CONST u64 1
+  EQ u64
+  CHECK one_name
+  RET
+
+func 7 rule protocol_name -> push
+  SIZED u8 1..255
+  REST
+  REGION_END
+  RET
+
+func 8 rule offered_psks -> current record offered_psks
+  SIZED u16be 7..65535
+  LIST list t7
+  REP [\x00-\xff] more [\x00-\xff] {0,-}
+    ELEM
+    INTO t7.0
+    CALL 11 (rule psk_identity)
+    OUT
+    ELEM_END
+  LIST_END
+  SET offered_psks.identities
+  REGION_END
+  SIZED u16be 33..65535
+  LIST list t5
+  REP [\x00-\xff] more [\x00-\xff] {0,-}
+    ELEM
+    CALL 12 (rule psk_binder)
+    SET t5.0
+    ELEM_END
+  LIST_END
+  SET offered_psks.binders
+  REGION_END
+  GET up 0 offered_psks.binders
+  COUNT
+  GET up 0 offered_psks.identities
+  COUNT
+  EQ u64
+  CHECK one_binder_each
+  RET
+
+func 9 rule client_shares -> current record client_shares
+  SIZED u16be 0..18446744073709551615
+  LIST list t10
+  REP [\x00-\xff] more [\x00-\xff] {0,-}
+    ELEM
+    INTO t10.0
+    CALL 13 (rule key_share_entry)
+    OUT
+    ELEM_END
+  LIST_END
+  SET client_shares.shares
+  REGION_END
+  GET up 0 client_shares.shares
+  UNIQUE key_share_entry.group
+  CHECK one_per_group
+  RET
+
+func 10 rule server_name -> current record server_name
+  INT u8
+  SET server_name.name_type
+  GET up 0 server_name.name_type
+  CONST u64 0
+  EQ u64
+  CHECK host_name_type
+  SIZED u16be 1..65535
+  MARK
+  CALL 14 (rule dns_label)
+  REP [.] more [.] {0,126}
+    LIT "."
+    CALL 14 (rule dns_label)
+  SPAN
+  SET server_name.host_name
+  REGION_END
+  RET
+
+func 11 rule psk_identity -> current record psk_identity
+  SIZED u16be 1..65535
+  REST
+  SET psk_identity.identity
+  REGION_END
+  INT u32be
+  SET psk_identity.obfuscated_ticket_age
+  RET
+
+func 12 rule psk_binder -> push
+  SIZED u8 32..255
+  REST
+  REGION_END
+  RET
+
+func 13 rule key_share_entry -> current record key_share_entry
+  INT u16be
+  SET key_share_entry.group
+  SIZED u16be 1..65535
+  REST
+  SET key_share_entry.key_exchange
+  REGION_END
+  RET
+
+func 14 rule dns_label
+  SCAN [-0-9A-Za-z] more [-0-9A-Za-z] {1,63}
+  RET

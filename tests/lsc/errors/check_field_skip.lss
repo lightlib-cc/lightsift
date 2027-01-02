@@ -1,0 +1,2 @@
+# expect: 2:12: x holds a term with no value, so it would hold nothing
+rule r = { x: skip(u8); };

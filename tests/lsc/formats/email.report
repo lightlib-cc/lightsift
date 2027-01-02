@@ -1,0 +1,6 @@
+unit message_header: memory 49240, window 65536, examined 1
+unit part_header: memory 49240, window 65536, examined 1
+unit open_delimiter: memory 0, window 256, examined 1
+unit delimiter: memory 8, window 256, examined 1
+protocol message: memory 262936, window 590591, with room 656127, examined 9
+protocol multipart: memory 236224, window 525237, with room 590773, examined 9

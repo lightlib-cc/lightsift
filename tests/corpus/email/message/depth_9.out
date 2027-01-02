@@ -1,0 +1,207 @@
+value #1 message_header {
+  section: {
+    fields: [
+      {
+        name: "Date"@0
+        raw: " Fri, 4 Dec 2026 10:00:00 +0000\r\n"@5
+        value: "Fri, 4 Dec 2026 10:00:00 +0000"@6
+      }
+      {
+        name: "From"@38
+        raw: " a@example.org\r\n"@43
+        value: "a@example.org"@44
+      }
+      {
+        name: "MIME-Version"@59
+        raw: " 1.0\r\n"@72
+        value: "1.0"@73
+      }
+      {
+        name: "Content-Type"@78
+        raw: " multipart/mixed; boundary=b1\r\n"@91
+        value: "multipart/mixed; boundary=b1"@92
+      }
+    ]
+    ct: {
+      type: "multipart"@92
+      subtype: "mixed"@102
+      params: [
+        {
+          attribute: "boundary"@109
+          value: "b1"@118
+        }
+      ]
+      multipart: true
+      boundary: "b1"@118
+    }
+  }
+}
+value #2 part_header {
+  fields: [
+    {
+      name: "Content-Type"@130
+      raw: " multipart/mixed; boundary=b2\r\n"@143
+      value: "multipart/mixed; boundary=b2"@144
+    }
+  ]
+  ct: {
+    type: "multipart"@144
+    subtype: "mixed"@154
+    params: [
+      {
+        attribute: "boundary"@161
+        value: "b2"@170
+      }
+    ]
+    multipart: true
+    boundary: "b2"@170
+  }
+}
+value #3 part_header {
+  fields: [
+    {
+      name: "Content-Type"@182
+      raw: " multipart/mixed; boundary=b3\r\n"@195
+      value: "multipart/mixed; boundary=b3"@196
+    }
+  ]
+  ct: {
+    type: "multipart"@196
+    subtype: "mixed"@206
+    params: [
+      {
+        attribute: "boundary"@213
+        value: "b3"@222
+      }
+    ]
+    multipart: true
+    boundary: "b3"@222
+  }
+}
+value #4 part_header {
+  fields: [
+    {
+      name: "Content-Type"@234
+      raw: " multipart/mixed; boundary=b4\r\n"@247
+      value: "multipart/mixed; boundary=b4"@248
+    }
+  ]
+  ct: {
+    type: "multipart"@248
+    subtype: "mixed"@258
+    params: [
+      {
+        attribute: "boundary"@265
+        value: "b4"@274
+      }
+    ]
+    multipart: true
+    boundary: "b4"@274
+  }
+}
+value #5 part_header {
+  fields: [
+    {
+      name: "Content-Type"@286
+      raw: " multipart/mixed; boundary=b5\r\n"@299
+      value: "multipart/mixed; boundary=b5"@300
+    }
+  ]
+  ct: {
+    type: "multipart"@300
+    subtype: "mixed"@310
+    params: [
+      {
+        attribute: "boundary"@317
+        value: "b5"@326
+      }
+    ]
+    multipart: true
+    boundary: "b5"@326
+  }
+}
+value #6 part_header {
+  fields: [
+    {
+      name: "Content-Type"@338
+      raw: " multipart/mixed; boundary=b6\r\n"@351
+      value: "multipart/mixed; boundary=b6"@352
+    }
+  ]
+  ct: {
+    type: "multipart"@352
+    subtype: "mixed"@362
+    params: [
+      {
+        attribute: "boundary"@369
+        value: "b6"@378
+      }
+    ]
+    multipart: true
+    boundary: "b6"@378
+  }
+}
+value #7 part_header {
+  fields: [
+    {
+      name: "Content-Type"@390
+      raw: " multipart/mixed; boundary=b7\r\n"@403
+      value: "multipart/mixed; boundary=b7"@404
+    }
+  ]
+  ct: {
+    type: "multipart"@404
+    subtype: "mixed"@414
+    params: [
+      {
+        attribute: "boundary"@421
+        value: "b7"@430
+      }
+    ]
+    multipart: true
+    boundary: "b7"@430
+  }
+}
+value #8 part_header {
+  fields: [
+    {
+      name: "Content-Type"@442
+      raw: " multipart/mixed; boundary=b8\r\n"@455
+      value: "multipart/mixed; boundary=b8"@456
+    }
+  ]
+  ct: {
+    type: "multipart"@456
+    subtype: "mixed"@466
+    params: [
+      {
+        attribute: "boundary"@473
+        value: "b8"@482
+      }
+    ]
+    multipart: true
+    boundary: "b8"@482
+  }
+}
+value #9 part_header {
+  fields: [
+    {
+      name: "Content-Type"@494
+      raw: " multipart/mixed; boundary=b9\r\n"@507
+      value: "multipart/mixed; boundary=b9"@508
+    }
+  ]
+  ct: {
+    type: "multipart"@508
+    subtype: "mixed"@518
+    params: [
+      {
+        attribute: "boundary"@525
+        value: "b9"@534
+      }
+    ]
+    multipart: true
+    boundary: "b9"@534
+  }
+}
+error DEPTH @540

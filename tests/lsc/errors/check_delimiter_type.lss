@@ -1,0 +1,2 @@
+# expect: 2:22: a delimiter is a span, not a u64
+rule r = bytes until(1);

@@ -1,0 +1,44 @@
+struct tar_header 192 8
+  0 16 ls_bytes name
+  16 8 uint64_t mode
+  24 8 uint64_t uid
+  32 8 uint64_t gid
+  40 8 uint64_t size
+  48 8 uint64_t mtime
+  56 16 ls_bytes chksum_raw
+  72 1 uint8_t typeflag
+  73 7 uint8_t _pad0[7]
+  80 16 ls_bytes linkname
+  96 16 ls_bytes uname
+  112 16 ls_bytes gname
+  128 1 bool has_devmajor
+  129 7 uint8_t _pad1[7]
+  136 8 uint64_t devmajor
+  144 1 bool has_devminor
+  145 7 uint8_t _pad2[7]
+  152 8 uint64_t devminor
+  160 16 ls_bytes prefix
+  176 8 uint64_t chksum
+  184 8 uint64_t byte_sum
+struct tar_block 200 8
+  0 4 uint32_t tag
+  4 4 uint8_t _pad0[4]
+  8 192 union
+  . - - end_marker
+  . 8 192 tar_header header
+struct tar_pax_record 40 8
+  0 8 uint64_t reclen
+  8 16 ls_bytes keyword
+  24 16 ls_bytes value
+struct tar_pax_record_list 16 8
+  0 8 const tar_pax_record *items
+  8 4 uint32_t count
+  12 4 uint32_t _pad
+struct tar_pax_records 32 8
+  0 16 tar_pax_record_list records
+  16 1 bool has_size
+  17 7 uint8_t _pad0[7]
+  24 8 uint64_t size
+unit block tar_block
+unit zero_block void
+unit pax_records tar_pax_records

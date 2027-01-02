@@ -1,0 +1,2 @@
+# expect: 2:14: a byte order, order.little or order.big, is a u64, not a span
+rule r = u16("x");

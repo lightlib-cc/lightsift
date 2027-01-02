@@ -1,0 +1,2 @@
+# expect: 2:21: n isn't set yet: an expression uses only the fields and lets before it
+rule r = { a: bytes[n]; n: u8; };

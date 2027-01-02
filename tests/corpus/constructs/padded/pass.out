@@ -1,0 +1,9 @@
+value #1 padded {
+  a: 1
+  b: 2
+  inner: {
+    x: 3
+    y: 4
+  }
+}
+done

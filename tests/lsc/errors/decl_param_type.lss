@@ -1,0 +1,2 @@
+# expect: 2:11: a parameter's type is u64, i64, bool or span
+rule r(n: u8) = bytes[n];

@@ -1,0 +1,2 @@
+# expect: 2:11: an integer above 2^64-1
+const A = 18446744073709551616;

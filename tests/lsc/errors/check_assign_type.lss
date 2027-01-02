@@ -1,0 +1,2 @@
+# expect: 2:29: the new value is a u64, not a bool
+protocol p { var n = 1; n = true; }

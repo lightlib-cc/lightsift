@@ -1,0 +1,44 @@
+func 0 unit regions
+  PLACE record regions
+  SIZED u8 0..18446744073709551615
+  REST
+  SET regions.a
+  REGION_END
+  SIZED u16be 1..10
+  LIST list t0
+  REP [\x00-\xff] more [\x00-\xff] {0,-}
+    ELEM
+    INT u8
+    SET t0.0
+    ELEM_END
+  LIST_END
+  SET regions.b
+  REGION_END
+  INT u8
+  SET regions.n
+  GET up 0 regions.n
+  REGION
+  NUM base 10 more [0-9] {1,3}
+  SET regions.d
+  REGION_END
+  LIT_SPAN ";"
+  DELIM 1
+  REGION_UNTIL
+  NUM base 16 more [0-9A-Fa-f] {1,4}
+  SET regions.e
+  REGION_END
+  LIT ";"
+  LIT_SPAN ","
+  LIT_SPAN ";"
+  DELIM 2
+  UNTIL
+  SET regions.f
+  LIT ",;"
+  PAD 4 '\x00'
+  CONST u64 2
+  BYTES
+  SET regions.g
+  PAD 2 any
+  AT_END
+  OUT
+  RET

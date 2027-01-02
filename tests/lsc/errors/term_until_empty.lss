@@ -1,0 +1,2 @@
+# expect: 2:22: until with no delimiter: until("\r\n")
+rule r = bytes until();

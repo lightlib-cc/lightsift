@@ -1,0 +1,2 @@
+# expect: 2:15: a const's value must be constant: literals, consts and enum members
+const A = "a" as u8;

@@ -1,0 +1,6 @@
+tests/lsc/errors/grammar_alt_both_empty.lss:3:20: error: two alternatives can both match nothing: at most one can
+  rule r = "a"? | "b"?;
+                     ^
+tests/lsc/errors/grammar_alt_both_empty.lss:3:13: note: the other is here
+  rule r = "a"? | "b"?;
+              ^

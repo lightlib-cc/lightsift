@@ -1,0 +1,4 @@
+unit block: memory 200, window 512, examined 1
+unit zero_block: memory 0, window 512, examined 1
+unit pax_records: memory 40992, window 65536, examined 1
+protocol layer: memory 41192, window 66561, with room 132097, examined 1

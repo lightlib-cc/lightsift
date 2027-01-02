@@ -1,0 +1,2 @@
+# expect: 2:15: a reserved word where an expression should be
+const A = a * not b;

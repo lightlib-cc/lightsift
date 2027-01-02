@@ -1,0 +1,6 @@
+tests/lsc/errors/check_alt_mixed.lss:2:15: error: alternatives with a value and without one: tell them apart with a choice
+  rule r = u8 | "x";
+                ^
+tests/lsc/errors/check_alt_mixed.lss:2:10: note: the other is here
+  rule r = u8 | "x";
+           ^

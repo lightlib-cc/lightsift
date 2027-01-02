@@ -1,0 +1,2 @@
+# expect: 2:13: a constant divided by zero
+const X = 7 / (3 - 3);

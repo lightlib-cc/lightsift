@@ -1,0 +1,9 @@
+# Literals: adjacent ones are one LIT, a case-insensitive one is apart, and
+# a literal's text is the span it matched.
+unit greeting limit 64 = {
+  "GET" " " "/";
+  i"host:";
+  "x";
+  word: span("ab" "cd");
+  end;
+};

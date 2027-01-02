@@ -1,0 +1,2 @@
+# expect: 2:24: a second quantifier: put the term in parentheses first
+const A = s as dec{1,2}?;

@@ -1,0 +1,33 @@
+value #1 record_header {
+  type: 22
+  legacy_record_version: 769
+  length: 2
+}
+data @5+2
+signal end_of_record
+release #1 record_header
+value #2 record_header {
+  type: 20
+  legacy_record_version: 771
+  length: 1
+}
+data @12+1
+signal end_of_record
+release #2 record_header
+value #3 record_header {
+  type: 21
+  legacy_record_version: 771
+  length: 2
+}
+data @18+2
+signal end_of_record
+release #3 record_header
+value #4 record_header {
+  type: 23
+  legacy_record_version: 771
+  length: 100
+}
+data @25+100
+signal end_of_record
+release #4 record_header
+done

@@ -1,0 +1,47 @@
+value #1 message_header {
+  section: {
+    fields: [
+      {
+        name: "From"@0
+        raw: " a@example.org\r\n"@5
+        value: "a@example.org"@6
+      }
+      {
+        name: "Date"@21
+        raw: " Fri, 04 Dec 2026 10:00:00 +0000\r\n"@26
+        value: "Fri, 04 Dec 2026 10:00:00 +0000"@27
+      }
+      {
+        name: "Content-Type"@60
+        raw: " text/plain; charset=\"utf-8\"\r\n"@73
+        value: "text/plain; charset=\"utf-8\""@74
+      }
+      {
+        name: "Content-Transfer-Encoding"@103
+        raw: " 7bit\r\n"@129
+        value: "7bit"@130
+      }
+      {
+        name: "MIME-Version"@136
+        raw: " 1.0\r\n"@149
+        value: "1.0"@150
+      }
+    ]
+    ct: {
+      type: "text"@74
+      subtype: "plain"@79
+      params: [
+        {
+          attribute: "charset"@86
+          value: "utf-8"@95
+        }
+      ]
+      multipart: false
+      boundary: ""
+    }
+  }
+}
+data @157+11
+signal end_of_message
+release #1 message_header
+done

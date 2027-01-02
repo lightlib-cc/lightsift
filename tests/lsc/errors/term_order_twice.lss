@@ -1,0 +1,2 @@
+# expect: 2:15: a type with its byte order in its name takes no other
+rule r = u32be(o);

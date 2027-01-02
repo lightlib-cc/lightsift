@@ -1,0 +1,6 @@
+tests/lsc/errors/grammar_alt_factor_class.lss:3:23: error: after "tr", two alternatives can go on with 'u': this one with "true"; the other with "tr" then [a-z]
+  rule r = "tr" [a-z] | "true";
+                        ^
+tests/lsc/errors/grammar_alt_factor_class.lss:3:15: note: the other starts with it here
+  rule r = "tr" [a-z] | "true";
+                ^

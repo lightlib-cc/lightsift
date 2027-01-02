@@ -1,0 +1,3 @@
+# expect: 3:11: a negated u64 constant, below zero
+enum e : u8 { a = 1; }
+const X = -e.a;

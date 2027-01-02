@@ -1,0 +1,2 @@
+tests/lsc/parse/crlf.lss -text
+tests/lsc/errors/*.lss -text

@@ -1,0 +1,2 @@
+# expect: 2:19: NULL is a word of C's, where this name goes as it is: choose another
+rule r = { a: u8; let NULL = a; };

@@ -1,0 +1,6 @@
+# expect: 5:16: a repetition's element and what follows it can both start with 'x': the element through word > [a-z], and what follows through tail > [x-z]
+# A repetition of a rule, and a rule after it.
+rule word = [a-z] ".";
+rule tail = [x-z];
+rule r = { word*; tail; };
+unit u limit 99 = r;

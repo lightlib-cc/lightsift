@@ -1,0 +1,2 @@
+# expect: 2:22: expected ';' to end the declaration
+const A = c in [a-z] + [0-9];

@@ -1,0 +1,2 @@
+# expect: 2:41: a match's key is a constant: a literal, a const or an enum member
+rule r = { t: u8; k: u8; v: match (t) { k => a: u8; _ => b: u16be; }; };

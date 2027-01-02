@@ -1,0 +1,42 @@
+# Protocols: units bound in scopes, a unit within a length, skip, data,
+# delimiters, runs, vars and loops.
+unit head limit 8 = { kind: u8; len: u8; };
+unit word limit 16 = span([a-z]+);
+unit semi limit 1 = ";";
+
+protocol stream {
+  var seen = 0;
+  while (more) {
+    let h = head;
+    seen = seen + 1;
+    if (h.kind == 0) {
+      break;
+    } else {
+      if (h.kind == 1) {
+        let w = in[h.len] word;
+        deliver w;
+      } else {
+        skip head;
+        data until(";");
+        skip semi;
+      }
+    }
+    signal step;
+  }
+  check bounded: seen < 100;
+  align(4, "\0");
+  run inner(3) until("--");
+  skip until("\n");
+  end;
+}
+
+protocol inner(n: u64) {
+  data(n);
+  skip until(",");
+  loop {
+    let h = head;
+    deliver h;
+    break;
+  }
+  data_to_end;
+}

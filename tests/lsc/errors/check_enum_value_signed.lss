@@ -1,0 +1,2 @@
+# expect: 2:20: a negative constant where a u64 goes
+enum e : u16 { a = -1; }

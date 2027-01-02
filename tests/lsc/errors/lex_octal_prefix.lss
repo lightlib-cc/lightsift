@@ -1,0 +1,2 @@
+# expect: 2:12: a letter right after an integer
+const A = 0o17;

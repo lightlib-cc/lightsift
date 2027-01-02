@@ -1,0 +1,4 @@
+# expect: 3:35: a repetition whose element can consume nothing: every pass must consume at least one byte, or it could go round forever
+# A pass through if can consume nothing.
+rule r = { n: u8; (if (n > 1) "a")*; };
+unit u limit 9 = r;

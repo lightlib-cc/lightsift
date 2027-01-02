@@ -1,0 +1,7 @@
+value #1 record_header {
+  type: 22
+  legacy_record_version: 771
+  length: 10
+}
+data @5+3
+error TRUNCATED @8

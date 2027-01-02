@@ -1,0 +1,8 @@
+value #1 csv {
+  negative: false
+  values: [
+    1
+    2
+  ]
+}
+done

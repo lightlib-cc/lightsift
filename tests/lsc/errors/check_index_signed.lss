@@ -1,0 +1,2 @@
+# expect: 2:42: an index is a u64, not an i64
+rule r = { s: bytes[2]; i: i8; let x = s[i]; };

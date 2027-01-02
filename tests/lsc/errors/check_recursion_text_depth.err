@@ -1,0 +1,6 @@
+tests/lsc/errors/check_recursion_text_depth.lss:3:1: error: unit u reaches nested, a rule that reaches itself, so it needs a depth: unit u limit N depth D
+  unit u limit 9 = nested;
+  ^
+tests/lsc/errors/check_recursion_text_depth.lss:2:1: note: the rule is here
+  rule nested = "(" nested* ")";
+  ^~~~~~

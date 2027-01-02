@@ -1,0 +1,78 @@
+func 0 unit rules (1 args)
+  PLACE record rules
+  CALL 1 (rule digits)
+  SET rules.a
+  LIT ";"
+  CALL 2 (rule digits)
+  SET rules.b
+  LIT ";"
+  CALL 1 (rule digits)
+  SET rules.c
+  LIT ";"
+  PARAM 0
+  CALL 3 (rule field)
+  SET rules.d
+  INTO rules.e
+  CALL 4 (rule tagged)
+  OUT
+  LIST list t1
+  REP [T] more [T] {0,-}
+    ELEM
+    LIT "T"
+    INTO t1.0
+    CALL 4 (rule tagged)
+    OUT
+    ELEM_END
+  LIST_END
+  SET rules.f
+  CALL 5 (rule maybe)
+  MARK
+  CALL 6 (rule text)
+  SPAN
+  SET rules.h
+  LIT ";"
+  CALL 7 (rule tagged)
+  LIT ";"
+  OUT
+  RET
+
+func 1 rule digits -> push
+  NUM base 10 more [0-9] {1,3}
+  RET
+
+func 2 rule digits -> push
+  NUM base 10 more [0-9] {1,5}
+  RET
+
+func 3 rule field (1 args) -> push
+  PARAM 0
+  BYTES
+  RET
+
+func 4 rule tagged -> current record tagged
+  INT u8
+  SET tagged.t
+  INT u8
+  SET tagged.v
+  RET
+
+func 5 rule maybe -> optional rules.has_g
+  REP [M] more [M] {0,1}
+    LIT "M"
+    INT u8
+    SET rules.g
+    PRESENT rules.has_g
+  RET
+
+func 6 rule text
+  SCAN [a-z] more [a-z] {1,-}
+  RET
+
+func 7 rule tagged
+  FRAME record tagged
+  INT u8
+  SET tagged.t
+  INT u8
+  SET tagged.v
+  OUT
+  RET

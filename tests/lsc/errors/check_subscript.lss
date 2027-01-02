@@ -1,0 +1,2 @@
+# expect: 2:28: a subscript of a u64: it takes a span or a list
+rule r = { a: u8; let x = a[0]; };

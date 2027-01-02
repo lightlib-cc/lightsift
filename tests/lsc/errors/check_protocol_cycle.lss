@@ -1,0 +1,4 @@
+# expect: 4:1: protocol q can run itself, so it needs a depth: protocol q depth D
+unit u limit 1 = "x";
+protocol p depth 2 { skip u; run q; }
+protocol q { run p; }

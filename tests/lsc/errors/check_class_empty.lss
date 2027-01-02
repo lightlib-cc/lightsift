@@ -1,0 +1,2 @@
+# expect: 2:1: a class of no bytes, which matches nothing
+class a = [a-z] - [a-z];

@@ -1,0 +1,3 @@
+# expect: 3:17: b isn't a class
+rule b = u8;
+class a = [a] + b;

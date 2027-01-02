@@ -1,0 +1,6 @@
+tests/lsc/errors/check_match_wildcards.lss:2:46: error: a second _ arm
+  rule r = { t: u8; v: match (t) { _ => a: u8; _ => b: u16be; }; };
+                                               ^
+tests/lsc/errors/check_match_wildcards.lss:2:34: note: the first is here
+  rule r = { t: u8; v: match (t) { _ => a: u8; _ => b: u16be; }; };
+                                   ^

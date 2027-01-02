@@ -1,0 +1,2 @@
+# expect: 2:7: a byte outside ASCII outside a string or a comment
+const é = 1;

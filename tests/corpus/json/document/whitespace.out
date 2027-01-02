@@ -1,0 +1,16 @@
+value #1 document {
+  value: object {
+    members: [
+      {
+        key: "a"@7
+        value: array {
+          items: [
+            number "1"@14
+            number "2"@18
+          ]
+        }
+      }
+    ]
+  }
+}
+done

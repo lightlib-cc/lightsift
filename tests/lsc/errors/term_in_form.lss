@@ -1,0 +1,2 @@
+# expect: 2:13: expected in[n] or in until(...)
+rule r = in (4) u8;

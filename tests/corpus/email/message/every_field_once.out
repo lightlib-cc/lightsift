@@ -1,0 +1,102 @@
+value #1 message_header {
+  section: {
+    fields: [
+      {
+        name: "Date"@0
+        raw: " Fri, 4 Dec 2026 10:00:00 +0000\r\n"@5
+        value: "Fri, 4 Dec 2026 10:00:00 +0000"@6
+      }
+      {
+        name: "From"@38
+        raw: " a@example.org\r\n"@43
+        value: "a@example.org"@44
+      }
+      {
+        name: "Sender"@59
+        raw: " s@x\r\n"@66
+        value: "s@x"@67
+      }
+      {
+        name: "Reply-To"@72
+        raw: " r@x\r\n"@81
+        value: "r@x"@82
+      }
+      {
+        name: "To"@87
+        raw: " t@x\r\n"@90
+        value: "t@x"@91
+      }
+      {
+        name: "Cc"@96
+        raw: " c@x\r\n"@99
+        value: "c@x"@100
+      }
+      {
+        name: "Bcc"@105
+        raw: " b@x\r\n"@109
+        value: "b@x"@110
+      }
+      {
+        name: "Message-ID"@115
+        raw: " <1@x>\r\n"@126
+        value: "<1@x>"@127
+      }
+      {
+        name: "In-Reply-To"@134
+        raw: " <0@x>\r\n"@146
+        value: "<0@x>"@147
+      }
+      {
+        name: "References"@154
+        raw: " <0@x>\r\n"@165
+        value: "<0@x>"@166
+      }
+      {
+        name: "Subject"@173
+        raw: " s\r\n"@181
+        value: "s"@182
+      }
+      {
+        name: "MIME-Version"@185
+        raw: " 1.0\r\n"@198
+        value: "1.0"@199
+      }
+      {
+        name: "Comments"@204
+        raw: " one\r\n"@213
+        value: "one"@214
+      }
+      {
+        name: "Comments"@219
+        raw: " two\r\n"@228
+        value: "two"@229
+      }
+      {
+        name: "X-Other"@234
+        raw: " 1\r\n"@242
+        value: "1"@243
+      }
+      {
+        name: "X-Other"@246
+        raw: " 2\r\n"@254
+        value: "2"@255
+      }
+    ]
+    ct: {
+      type: "text"
+      subtype: "plain"
+      params: [
+        {
+          attribute: "charset"
+          value: "us-ascii"
+        }
+      ]
+      multipart: false
+      boundary: ""
+    }
+  }
+}
+data @260+4
+signal end_of_message
+release #1 message_header
+done

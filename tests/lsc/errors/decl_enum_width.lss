@@ -1,0 +1,2 @@
+# expect: 2:10: an enum's width is u8, u16, u32 or u64
+enum e : u16be { a = 1; }

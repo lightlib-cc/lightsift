@@ -1,0 +1,2 @@
+# expect: 2:28: a value over what the enum's width holds
+enum e : u8 { a = 255; b = 256; }

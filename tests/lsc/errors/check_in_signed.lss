@@ -1,0 +1,2 @@
+# expect: 2:25: what in tests, a byte, is a u64, not an i64
+rule r = { a: i8; check a in [x]; };

@@ -1,0 +1,2 @@
+# expect: 2:1: digit is predefined: any, digit, hexdig, alpha and order are
+class digit = [0-9];

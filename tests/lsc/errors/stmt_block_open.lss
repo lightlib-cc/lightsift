@@ -1,0 +1,3 @@
+# expect: 4:1: a block that doesn't end: expected '}'
+protocol p {
+  data_to_end;

@@ -1,0 +1,2 @@
+# expect: 2:23: matched is the bytes a record has matched so far: it's only in a record
+rule r = bytes[length(matched)];

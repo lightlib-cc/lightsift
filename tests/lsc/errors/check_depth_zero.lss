@@ -1,0 +1,3 @@
+# expect: 3:22: a depth of 0, which no rule fits in
+rule r = { x: r?; };
+unit u limit 9 depth 0 = r;

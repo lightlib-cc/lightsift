@@ -1,0 +1,48 @@
+# libpcap capture files: the classic format (draft-ietf-opsawg-pcap), read as
+# a stream of packets.
+#
+# Here for the shape it shares with TIFF and ELF: the file's first bytes say
+# which byte order the rest is in, so every integer after them is read in an
+# order known only at run time. Its packets are data that the protocol passes
+# on, framed by their lengths.
+#
+# STRICT: version 2.4 only; no packet longer than the snapshot length or than
+# the original packet; a timestamp's fraction below one second.
+
+unit file_header limit 24 = {
+  magic: u32le;                 # read little-endian: its value then says the writer's order
+  check known_magic: magic == 0xa1b2c3d4 or magic == 0xa1b23c4d
+                  or magic == 0xd4c3b2a1 or magic == 0x4d3cb2a1;
+  let byte_order  = if magic == 0xa1b2c3d4 or magic == 0xa1b23c4d
+                    then order.little else order.big;
+  let nanoseconds = magic == 0xa1b23c4d or magic == 0x4d3cb2a1;
+  version_major: u16(byte_order);
+  version_minor: u16(byte_order);
+  check version_2_4: version_major == 2 and version_minor == 4;
+  thiszone: i32(byte_order);    # seconds from UTC; the draft says readers ignore it
+  sigfigs:  u32(byte_order);    # ignored likewise
+  snaplen:  u32(byte_order);
+  network:  u32(byte_order);
+  let link_type = network & 0xffff;   # the high bits carry the FCS length
+};
+
+unit record_header(byte_order: u64, snaplen: u64, nanoseconds: bool) limit 16 = {
+  ts_sec:   u32(byte_order);
+  ts_frac:  u32(byte_order);    # microseconds, or nanoseconds
+  incl_len: u32(byte_order);    # the bytes of the packet in the file
+  orig_len: u32(byte_order);    # the bytes it had on the wire
+  check fraction:        ts_frac < (if nanoseconds then 1000000000 else 1000000);
+  check within_snaplen:  incl_len <= snaplen;
+  check within_original: incl_len <= orig_len;
+};
+
+protocol capture {
+  let head = file_header;
+  deliver head;
+  while (more) {
+    let packet = record_header(head.byte_order, head.snaplen, head.nanoseconds);
+    deliver packet;
+    data(packet.incl_len);
+    signal end_of_packet;
+  }
+}

@@ -1,0 +1,2 @@
+# expect: 2:11: an integer above 2^64-1
+const A = 0x10000000000000000;

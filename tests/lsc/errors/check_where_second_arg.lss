@@ -1,0 +1,2 @@
+# expect: 2:45: where follows a query's first argument, the list
+rule r = { l: u8*; check unique(l, it where true); };

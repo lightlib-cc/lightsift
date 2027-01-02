@@ -1,0 +1,4 @@
+# expect: 4:14: q takes 1 argument, not 2
+unit u limit 1 = "x";
+protocol q(n: u64) { skip u; }
+protocol p { run q(1, 2); }

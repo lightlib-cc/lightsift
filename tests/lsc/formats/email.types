@@ -1,0 +1,39 @@
+struct email_field 48 8
+  0 16 ls_bytes name
+  16 16 ls_bytes raw
+  32 16 ls_bytes value
+struct email_field_list 16 8
+  0 8 const email_field *items
+  8 4 uint32_t count
+  12 4 uint32_t _pad
+struct email_param 32 8
+  0 16 ls_bytes attribute
+  16 16 ls_bytes value
+struct email_param_list 16 8
+  0 8 const email_param *items
+  8 4 uint32_t count
+  12 4 uint32_t _pad
+struct email_content_type 72 8
+  0 16 ls_bytes type
+  16 16 ls_bytes subtype
+  32 16 email_param_list params
+  48 1 bool multipart
+  49 7 uint8_t _pad0[7]
+  56 16 ls_bytes boundary
+struct email_section 88 8
+  0 16 email_field_list fields
+  16 72 email_content_type ct
+struct email_message_header 88 8
+  0 88 email_section section
+struct email_delimiter_kind 4 4
+  0 4 uint32_t tag
+  . - - close
+  . - - open
+struct email_delimiter 8 4
+  0 4 email_delimiter_kind kind
+  4 1 bool close
+  5 3 uint8_t _pad0[3]
+unit message_header email_message_header
+unit part_header email_section
+unit open_delimiter void
+unit delimiter email_delimiter

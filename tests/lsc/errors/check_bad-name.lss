@@ -1,0 +1,2 @@
+# expect: 1:1: the format's name, from its file's, isn't a name: [A-Za-z_][A-Za-z0-9_]*, up to 255 bytes
+rule r = u8;

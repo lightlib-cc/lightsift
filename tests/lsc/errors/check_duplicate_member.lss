@@ -1,0 +1,2 @@
+# expect: 2:22: a second member named a
+enum e : u8 { a = 1; a = 2; }

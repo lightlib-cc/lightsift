@@ -1,0 +1,88 @@
+struct tls13_record_header 6 2
+  0 1 uint8_t type
+  1 1 uint8_t _pad0[1]
+  2 2 uint16_t legacy_record_version
+  4 2 uint16_t length
+struct tls13_u16_list 16 8
+  0 8 const uint16_t *items
+  8 4 uint32_t count
+  12 4 uint32_t _pad
+struct tls13_server_name 24 8
+  0 1 uint8_t name_type
+  1 7 uint8_t _pad0[7]
+  8 16 ls_bytes host_name
+struct tls13_server_name_list 16 8
+  0 8 const tls13_server_name *items
+  8 4 uint32_t count
+  12 4 uint32_t _pad
+struct tls13_server_names 16 8
+  0 16 tls13_server_name_list names
+struct tls13_bytes_list 16 8
+  0 8 const ls_bytes *items
+  8 4 uint32_t count
+  12 4 uint32_t _pad
+struct tls13_psk_identity 24 8
+  0 16 ls_bytes identity
+  16 4 uint32_t obfuscated_ticket_age
+  20 4 uint8_t _pad0[4]
+struct tls13_psk_identity_list 16 8
+  0 8 const tls13_psk_identity *items
+  8 4 uint32_t count
+  12 4 uint32_t _pad
+struct tls13_offered_psks 32 8
+  0 16 tls13_psk_identity_list identities
+  16 16 tls13_bytes_list binders
+struct tls13_key_share_entry 24 8
+  0 2 uint16_t group
+  2 6 uint8_t _pad0[6]
+  8 16 ls_bytes key_exchange
+struct tls13_key_share_entry_list 16 8
+  0 8 const tls13_key_share_entry *items
+  8 4 uint32_t count
+  12 4 uint32_t _pad
+struct tls13_client_shares 16 8
+  0 16 tls13_key_share_entry_list shares
+struct tls13_client_extension_data 40 8
+  0 4 uint32_t tag
+  4 4 uint8_t _pad0[4]
+  8 32 union
+  . 8 16 tls13_server_names server_name
+  . 8 16 tls13_u16_list supported_groups
+  . 8 16 tls13_u16_list signature_algorithms
+  . 8 16 tls13_bytes_list alpn
+  . 8 16 ls_bytes padding
+  . 8 32 tls13_offered_psks pre_shared_key
+  . - - early_data
+  . 8 16 tls13_u16_list supported_versions
+  . 8 16 ls_bytes cookie
+  . 8 16 ls_bytes psk_modes
+  . 8 16 tls13_client_shares key_share
+  . 8 16 ls_bytes unknown
+struct tls13_client_extension 48 8
+  0 2 uint16_t type
+  2 6 uint8_t _pad0[6]
+  8 40 tls13_client_extension_data data
+struct tls13_client_extension_list 16 8
+  0 8 const tls13_client_extension *items
+  8 4 uint32_t count
+  12 4 uint32_t _pad
+struct tls13_client_hello 88 8
+  0 2 uint16_t legacy_version
+  2 6 uint8_t _pad0[6]
+  8 16 ls_bytes random
+  24 16 ls_bytes legacy_session_id
+  40 16 tls13_u16_list cipher_suites
+  56 16 ls_bytes legacy_compression_methods
+  72 16 tls13_client_extension_list extensions
+struct tls13_handshake_message_body 96 8
+  0 4 uint32_t tag
+  4 4 uint8_t _pad0[4]
+  8 88 union
+  . 8 88 tls13_client_hello client_hello
+  . 8 16 ls_bytes other
+struct tls13_handshake_message 104 8
+  0 1 uint8_t msg_type
+  1 7 uint8_t _pad0[7]
+  8 96 tls13_handshake_message_body body
+unit record_header tls13_record_header
+unit handshake_message tls13_handshake_message

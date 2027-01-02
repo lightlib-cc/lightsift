@@ -1,0 +1,2 @@
+# expect: 2:26: any takes a list and where: any(l where p)
+rule r = { l: u8*; check any(l); };

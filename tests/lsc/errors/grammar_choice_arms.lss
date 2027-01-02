@@ -1,0 +1,4 @@
+# expect: 3:30: two arms can start with 'x': arm b through [a-z]; arm a with "x"
+# Two arms of a choice.
+rule r = choice { a: "x"; b: [a-z]; };
+unit u limit 9 = r;

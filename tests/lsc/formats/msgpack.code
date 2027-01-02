@@ -1,0 +1,412 @@
+func 0 unit document
+  PLACE variant value
+  CALL 2 (rule value)
+  OUT
+  RET
+
+func 1 protocol stream
+  LOOP
+    MORE
+    IF
+      then:
+        SCOPE 1
+          UNIT document -> u0
+          DELIVER u0
+      else:
+        BREAK 2
+  RET
+
+func 2 rule value -> current variant value
+  ALT depth 0
+    [\x00-\x7f]:
+      TAG value.tag 0
+      INTO value.positive_fixint
+      MARK
+      SCAN [\x00-\x7f] more [] {1,1}
+      SPAN
+      SET value_positive_fixint.b
+      GET up 0 value_positive_fixint.b
+      CONST u64 0
+      BYTE_AT
+      SET value_positive_fixint.value
+      OUT
+    [\x80-\x8f]:
+      TAG value.tag 1
+      INTO value.fixmap
+      MARK
+      SCAN [\x80-\x8f] more [] {1,1}
+      SPAN
+      SET value_fixmap.b
+      LIST list t7
+      GET up 0 value_fixmap.b
+      CONST u64 0
+      BYTE_AT
+      CONST u64 15
+      AND u64
+      REP [\x00-\xc0\xc2-\xff] more [] {pop}
+        ELEM
+        INTO t7.0
+        CALL 3 (rule entry)
+        OUT
+        ELEM_END
+      LIST_END
+      SET value_fixmap.entries
+      OUT
+    [\x90-\x9f]:
+      TAG value.tag 2
+      INTO value.fixarray
+      MARK
+      SCAN [\x90-\x9f] more [] {1,1}
+      SPAN
+      SET value_fixarray.b
+      LIST list t9
+      GET up 0 value_fixarray.b
+      CONST u64 0
+      BYTE_AT
+      CONST u64 15
+      AND u64
+      REP [\x00-\xc0\xc2-\xff] more [] {pop}
+        ELEM
+        INTO t9.0
+        CALL 2 (rule value)
+        OUT
+        ELEM_END
+      LIST_END
+      SET value_fixarray.items
+      OUT
+    [\xa0-\xbf]:
+      TAG value.tag 3
+      INTO value.fixstr
+      MARK
+      SCAN [\xa0-\xbf] more [] {1,1}
+      SPAN
+      SET value_fixstr.b
+      GET up 0 value_fixstr.b
+      CONST u64 0
+      BYTE_AT
+      CONST u64 31
+      AND u64
+      REGION
+      MARK
+      CALL 4 (rule utf8_text)
+      SPAN
+      SET value_fixstr.text
+      REGION_END
+      OUT
+    [\xc0]:
+      TAG value.tag 4
+      LIT "\xc0"
+    [\xc2]:
+      TAG value.tag 5
+      LIT "\xc2"
+    [\xc3]:
+      TAG value.tag 6
+      LIT "\xc3"
+    [\xc4]:
+      TAG value.tag 7
+      LIT "\xc4"
+      SIZED u8 0..18446744073709551615
+      REST
+      SET value.bin8
+      REGION_END
+    [\xc5]:
+      TAG value.tag 8
+      LIT "\xc5"
+      SIZED u16be 0..18446744073709551615
+      REST
+      SET value.bin16
+      REGION_END
+    [\xc6]:
+      TAG value.tag 9
+      LIT "\xc6"
+      SIZED u32be 0..18446744073709551615
+      REST
+      SET value.bin32
+      REGION_END
+    [\xc7]:
+      TAG value.tag 10
+      INTO value.ext8
+      LIT "\xc7"
+      INT u8
+      SET value_ext8.size
+      INT i8
+      SET value_ext8.type
+      GET up 0 value_ext8.size
+      BYTES
+      SET value_ext8.data
+      OUT
+    [\xc8]:
+      TAG value.tag 11
+      INTO value.ext16
+      LIT "\xc8"
+      INT u16be
+      SET value_ext16.size
+      INT i8
+      SET value_ext16.type
+      GET up 0 value_ext16.size
+      BYTES
+      SET value_ext16.data
+      OUT
+    [\xc9]:
+      TAG value.tag 12
+      INTO value.ext32
+      LIT "\xc9"
+      INT u32be
+      SET value_ext32.size
+      INT i8
+      SET value_ext32.type
+      GET up 0 value_ext32.size
+      BYTES
+      SET value_ext32.data
+      OUT
+    [\xca]:
+      TAG value.tag 13
+      LIT "\xca"
+      INT f32be
+      SET value.float32
+    [\xcb]:
+      TAG value.tag 14
+      LIT "\xcb"
+      INT f64be
+      SET value.float64
+    [\xcc]:
+      TAG value.tag 15
+      LIT "\xcc"
+      INT u8
+      SET value.uint8
+    [\xcd]:
+      TAG value.tag 16
+      LIT "\xcd"
+      INT u16be
+      SET value.uint16
+    [\xce]:
+      TAG value.tag 17
+      LIT "\xce"
+      INT u32be
+      SET value.uint32
+    [\xcf]:
+      TAG value.tag 18
+      LIT "\xcf"
+      INT u64be
+      SET value.uint64
+    [\xd0]:
+      TAG value.tag 19
+      LIT "\xd0"
+      INT i8
+      SET value.int8
+    [\xd1]:
+      TAG value.tag 20
+      LIT "\xd1"
+      INT i16be
+      SET value.int16
+    [\xd2]:
+      TAG value.tag 21
+      LIT "\xd2"
+      INT i32be
+      SET value.int32
+    [\xd3]:
+      TAG value.tag 22
+      LIT "\xd3"
+      INT i64be
+      SET value.int64
+    [\xd4]:
+      TAG value.tag 23
+      LIT "\xd4"
+      INTO value.fixext1
+      CONST u64 1
+      CALL 5 (rule fixext)
+      OUT
+    [\xd5]:
+      TAG value.tag 24
+      LIT "\xd5"
+      INTO value.fixext2
+      CONST u64 2
+      CALL 5 (rule fixext)
+      OUT
+    [\xd6]:
+      TAG value.tag 25
+      LIT "\xd6"
+      INTO value.fixext4
+      CONST u64 4
+      CALL 5 (rule fixext)
+      OUT
+    [\xd7]:
+      TAG value.tag 26
+      LIT "\xd7"
+      INTO value.fixext8
+      CONST u64 8
+      CALL 5 (rule fixext)
+      OUT
+    [\xd8]:
+      TAG value.tag 27
+      LIT "\xd8"
+      INTO value.fixext16
+      CONST u64 16
+      CALL 5 (rule fixext)
+      OUT
+    [\xd9]:
+      TAG value.tag 28
+      LIT "\xd9"
+      SIZED u8 0..18446744073709551615
+      MARK
+      CALL 4 (rule utf8_text)
+      SPAN
+      SET value.str8
+      REGION_END
+    [\xda]:
+      TAG value.tag 29
+      LIT "\xda"
+      SIZED u16be 0..18446744073709551615
+      MARK
+      CALL 4 (rule utf8_text)
+      SPAN
+      SET value.str16
+      REGION_END
+    [\xdb]:
+      TAG value.tag 30
+      LIT "\xdb"
+      SIZED u32be 0..18446744073709551615
+      MARK
+      CALL 4 (rule utf8_text)
+      SPAN
+      SET value.str32
+      REGION_END
+    [\xdc]:
+      TAG value.tag 31
+      INTO value.array16
+      LIT "\xdc"
+      INT u16be
+      SET value_array16.n
+      LIST list t9
+      GET up 0 value_array16.n
+      REP [\x00-\xc0\xc2-\xff] more [] {pop}
+        ELEM
+        INTO t9.0
+        CALL 2 (rule value)
+        OUT
+        ELEM_END
+      LIST_END
+      SET value_array16.items
+      OUT
+    [\xdd]:
+      TAG value.tag 32
+      INTO value.array32
+      LIT "\xdd"
+      INT u32be
+      SET value_array32.n
+      LIST list t9
+      GET up 0 value_array32.n
+      REP [\x00-\xc0\xc2-\xff] more [] {pop}
+        ELEM
+        INTO t9.0
+        CALL 2 (rule value)
+        OUT
+        ELEM_END
+      LIST_END
+      SET value_array32.items
+      OUT
+    [\xde]:
+      TAG value.tag 33
+      INTO value.map16
+      LIT "\xde"
+      INT u16be
+      SET value_map16.n
+      LIST list t7
+      GET up 0 value_map16.n
+      REP [\x00-\xc0\xc2-\xff] more [] {pop}
+        ELEM
+        INTO t7.0
+        CALL 3 (rule entry)
+        OUT
+        ELEM_END
+      LIST_END
+      SET value_map16.entries
+      OUT
+    [\xdf]:
+      TAG value.tag 34
+      INTO value.map32
+      LIT "\xdf"
+      INT u32be
+      SET value_map32.n
+      LIST list t7
+      GET up 0 value_map32.n
+      REP [\x00-\xc0\xc2-\xff] more [] {pop}
+        ELEM
+        INTO t7.0
+        CALL 3 (rule entry)
+        OUT
+        ELEM_END
+      LIST_END
+      SET value_map32.entries
+      OUT
+    [\xe0-\xff]:
+      TAG value.tag 35
+      INTO value.negative_fixint
+      MARK
+      SCAN [\xe0-\xff] more [] {1,1}
+      SPAN
+      SET value_negative_fixint.b
+      GET up 0 value_negative_fixint.b
+      CONST u64 0
+      BYTE_AT
+      SIGNED
+      CONST i64 256
+      SUB i64
+      SET value_negative_fixint.value
+      OUT
+  RET
+
+func 3 rule entry -> current record entry
+  INTO entry.key
+  CALL 2 (rule value)
+  OUT
+  INTO entry.value
+  CALL 2 (rule value)
+  OUT
+  RET
+
+func 4 rule utf8_text
+  REP [\x00-\x7f\xc2-\xf4] more [\x00-\x7f\xc2-\xf4] {0,-}
+    ALT depth 0
+      [\x00-\x7f]:
+        SCAN [\x00-\x7f] more [] {1,1}
+      [\xc2-\xf4]:
+        CALL 6 (rule utf8)
+  RET
+
+func 5 rule fixext (1 args) -> current record fixext
+  INT i8
+  SET fixext.type
+  PARAM 0
+  BYTES
+  SET fixext.data
+  RET
+
+func 6 rule utf8
+  ALT depth 0
+    [\xc2-\xdf]:
+      SCAN [\xc2-\xdf] more [] {1,1}
+      SCAN [\x80-\xbf] more [] {1,1}
+    [\xe0]:
+      LIT "\xe0"
+      SCAN [\xa0-\xbf] more [] {1,1}
+      SCAN [\x80-\xbf] more [] {1,1}
+    [\xe1-\xec\xee\xef]:
+      SCAN [\xe1-\xec\xee\xef] more [] {1,1}
+      SCAN [\x80-\xbf] more [\x80-\xbf] {2,2}
+    [\xed]:
+      LIT "\xed"
+      SCAN [\x80-\x9f] more [] {1,1}
+      SCAN [\x80-\xbf] more [] {1,1}
+    [\xf0]:
+      LIT "\xf0"
+      SCAN [\x90-\xbf] more [] {1,1}
+      SCAN [\x80-\xbf] more [\x80-\xbf] {2,2}
+    [\xf1-\xf3]:
+      SCAN [\xf1-\xf3] more [] {1,1}
+      SCAN [\x80-\xbf] more [\x80-\xbf] {3,3}
+    [\xf4]:
+      LIT "\xf4"
+      SCAN [\x80-\x8f] more [] {1,1}
+      SCAN [\x80-\xbf] more [\x80-\xbf] {2,2}
+  RET

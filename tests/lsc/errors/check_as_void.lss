@@ -1,0 +1,2 @@
+# expect: 2:35: s as t gives t's value, and this t has none
+rule r = { s: bytes[2]; let x = s as "ab"; };

@@ -1,0 +1,4 @@
+# expect: 3:20: two alternatives can both match nothing: at most one can
+# Two alternatives that can match nothing.
+rule r = "a"? | "b"?;
+unit u limit 9 = r;

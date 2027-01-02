@@ -1,0 +1,104 @@
+# What lsc infers for each kind of term, and the C layout it gives: the
+# shapes the language allows, each held by a field or a unit. Each
+# optional and repetition is marked by a byte of its own, since the
+# grammar must be deterministic: "+" u8 has the type of u8.
+
+class letter = [a-z];
+
+# Presence: a void term made optional is a bool when held alone, as a
+# field or as a rule's value, and text inside a sequence.
+rule flag = "!"?;
+rule word = letter+ "!"?;
+
+# Text: classes, alternations of void terms, sequences of text and void.
+rule verb = "GET" | "PUT";
+
+# A sequence of void terms is void: a unit of it has no value.
+rule crlf = "\r" "\n";
+
+# A sequence with one value has that value.
+rule angled = "<" u8 ">";
+
+# Records, nested ones named after their field, and optionals.
+rule point = {
+  x: i16be;
+  y: i16be;
+  big: f64le;
+  small: f32be;
+  verb: verb;
+  flag: flag;
+  word: word;
+  label: {
+    "=";
+    text: letter+;
+    width: ("#" u24be)?;
+  };
+  angled: angled;
+  let sum = x + y;
+  let back = signed(angled) - 1;
+  let wide = x > 7;
+};
+
+# Lists of integers, of spans, of records, and of lists; an optional held
+# in a list is a struct of its own.
+rule lists = {
+  bytes_: ("+" u8)*;
+  words: sep(span(letter+), ",");
+  ";";
+  points: point{2};
+  grid: (u16be{3}){2};
+  maybe: ("," ("+" u8)?)*;
+};
+
+# if: a bool over a void body, an optional over one with a value.
+# sized and in: void over a void body, else the body's value.
+rule regions = {
+  n: u8;
+  seen: if (n > 1) "x";
+  extra: if (n > 2) u32le;
+  inner: sized<u16be> lists;
+  text: sized<u8> letter*;
+  number: in[4] dec{1,4};
+  sized<u8> "abc";
+};
+
+# Variants: tags with and without values, records named after their tag,
+# and a variant of only tags.
+rule shape = choice {
+  dot: "." u8;
+  box: "#" { w: u8; h: u8; };
+  none: "-";
+};
+rule mode = choice { on: "1"; off: "0"; };
+rule by_key = {
+  key: u8;
+  value: match (key) {
+    1 => small: u8;
+    2, 3 => pair: { a: u16be; b: u16be; };
+    _ => other: bytes[key];
+  };
+  mode: mode;
+};
+
+# Recursion: a record that holds itself through an optional is pointed
+# to; one that holds a list of itself isn't, since lists point already.
+# A rule that names another has its type.
+rule tree = { value: u8; low: ("(" tree ")")?; high: ("[" tree "]")?; };
+rule node = { value: u8; children: ("(" node ")")*; };
+rule alias = tree;
+
+# Two rules that hold each other: one of the edges is a pointer.
+rule even = { n: u8; next: ("+" odd)?; };
+rule odd = { n: u8; next: ("-" even)?; };
+
+unit point_unit limit 64 = point;
+unit lists_unit limit 4096 = lists;
+unit regions_unit limit 65536 = regions;
+unit shape_unit limit 16 = shape;
+unit by_key_unit limit 300 = by_key;
+unit tree_unit limit 1024 depth 16 = alias;
+unit node_unit limit 1024 depth 16 = node;
+unit even_unit limit 1024 depth 16 = even;
+unit crlf_unit limit 2 = crlf;
+unit flag_unit limit 1 = flag;
+unit maybe_unit limit 1 = u8?;
