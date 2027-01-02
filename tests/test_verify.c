@@ -6,9 +6,10 @@
  * tests/lsc/types/, and every changed source of the formats that lsc still
  * compiles; and for each, the fewest bytes the verifier finds a unit
  * consumes is no fewer than lsc found, and no more than any input of the
- * corpus that lsc's reference interpreter parses as the unit has. Each of
- * the ten rules refuses a
- * compiled format made bad for it, naming the rule and the place. No change
+ * corpus that lsc's reference interpreter parses as the unit has; and each
+ * is accepted again with its names stripped, which changes nothing else.
+ * Each of the eleven rules refuses a compiled format made bad for it,
+ * naming the rule and the place. No change
  * to a compiled format's bytes, and no cut of them, makes it read outside
  * them or its memory, or fail but by a rule: the format is verified from a
  * copy that ends where a guard page starts, with memory that ends at
@@ -306,7 +307,7 @@ static bool well_formed(const verdict *v, size_t size) {
     case 0:            return v->r.error.rule == 0;
     case LC_ERR_INVAL: return v->r.error.rule == 2 && v->r.error.offset == 16;
     case LC_ERR_BADMSG:
-        return v->r.error.rule >= 1 && v->r.error.rule <= 10 && v->r.error.offset <= size;
+        return v->r.error.rule >= 1 && v->r.error.rule <= 11 && v->r.error.offset <= size;
     default:           return false;
     }
 }
@@ -490,6 +491,56 @@ static void accepted_as_lsc(const compiled *c, const char *what, bool changed) {
     accepted++;
 }
 
+/* `from`'s bytes as lsc --strip-names writes them, into *to. */
+static bool strip(const compiled *from, compiled *to) {
+    lsc_memory memory;
+    lsc_compiled c = { from->bytes, from->size, from->layout_id };
+    lsc_memory_init(&memory, block + BLOCK_SIZE / 2, BLOCK_SIZE / 2);
+    if (!lsc_strip_names(&c, &memory)) return false;
+    *to = *from;
+    copy(to->bytes, c.bytes, c.size);
+    to->size = c.size;
+    return true;
+}
+
+static compiled stripped;
+static uint32_t stripped_bytes;
+
+/* With its names stripped, a format is the same but for its flags, its
+ * size, NAME's entry in the section table, now empty, and every name field
+ * of its records, now LSF_NONE32; it ends where NAME started; and it's
+ * accepted, its verdict the same. */
+static void accepted_stripped(const compiled *c, const char *what) {
+    TEST_REQUIRE(strip(c, &stripped));
+    const uint8_t *a = c->bytes, *b = stripped.bytes;
+    static const uint8_t names[][2] = { { LSF_FUNC, 8 }, { LSF_UNIT, 12 }, { LSF_PROTO, 12 }, { LSF_TYPE, 16 },
+                                        { LSF_FIELD, 8 }, { LSF_CHECK, 4 } };
+    static uint8_t mask[FORMAT_ROOM];      /* 1 where a name lies */
+    uint32_t name_entry = LSF_HEADER_SIZE + 16 * (LSF_NAME - 1), differ = 0;
+    for (uint32_t i = 0; i < c->size; i++) mask[i] = (i >= 6 && i < 12) || (i >= name_entry + 8 && i < name_entry + 16);
+    for (uint32_t k = 0; k < sizeof names / sizeof names[0]; k++) {
+        for (uint32_t i = 0; i < count(a, names[k][0]); i++) {
+            uint32_t at = record(a, names[k][0], i) + names[k][1];
+            for (uint32_t j = 0; j < 4; j++) mask[at + j] = 1;
+            if (le(b + at, 4) != LSF_NONE32) differ++;
+        }
+    }
+    TEST_ASSERT_EQ(stripped.size, section(a, LSF_NAME));
+    TEST_ASSERT(stripped.size < c->size || count(a, LSF_NAME) == 0);
+    for (uint32_t i = 0; i < stripped.size; i++) differ += !mask[i] && a[i] != b[i];
+    TEST_ASSERT(le(b + 6, 2) == 0 && le(b + 8, 4) == stripped.size && le(b + name_entry + 8, 8) == 0);
+    TEST_ASSERT_EQ(differ, 0u);
+    static verdict named;
+    named = v;
+    verify(b, stripped.size, stripped.layout_id, &v);
+    if (v.result.error != 0) print_verdict(what, &v);
+    TEST_ASSERT(v.result.error == 0 && v.r.unit_count == named.r.unit_count && v.r.protocol_count ==
+                named.r.protocol_count);
+    for (uint32_t u = 0; u < v.r.unit_count && u < 256; u++) TEST_ASSERT_EQ(v.fewest[u], named.fewest[u]);
+    stripped_bytes += c->size - stripped.size;
+    v = named;
+}
+
 static void accept_file(const char *path) {
     if (!lower_file(path, &one)) {
         say(path);
@@ -498,6 +549,7 @@ static void accept_file(const char *path) {
         return;
     }
     accepted_as_lsc(&one, path, false);
+    accepted_stripped(&one, path);
 }
 
 void test_formats_accepted(void) {
@@ -867,6 +919,88 @@ void test_rule_10_scopes(void) {
     refused(10, find(bad.bytes, g, LSF_OP_UNIT, 0, at), "SCOPE 0");
 }
 
+/* The first byte of the name `name` field `at` gives, in `bad`. */
+static uint32_t name_at(uint32_t at) { return section(bad.bytes, LSF_NAME) + (uint32_t)le(bad.bytes + at, 4); }
+
+/* The first record the verifier reads that has the name at `n`: each TYPE
+ * and its FIELDs (rule 2), then FUNC, UNIT, PROTO and CHECK (rule 1). */
+static uint32_t first_named(uint32_t n) {
+    const uint8_t *b = bad.bytes;
+    uint32_t o = n - section(b, LSF_NAME);
+    for (uint32_t t = 0; t < count(b, LSF_TYPE); t++) {
+        uint32_t r = record(b, LSF_TYPE, t), first = (uint32_t)le(b + r + 8, 4);
+        if (le(b + r + 16, 4) == o) return r;
+        for (uint32_t i = first; i < first + le(b + r + 12, 4); i++) {
+            if (le(b + record(b, LSF_FIELD, i) + 8, 4) == o) return record(b, LSF_FIELD, i);
+        }
+    }
+    static const uint8_t at[][2] = { { LSF_FUNC, 8 }, { LSF_UNIT, 12 }, { LSF_PROTO, 12 }, { LSF_CHECK, 4 } };
+    for (uint32_t k = 0; k < 4; k++) {
+        for (uint32_t i = 0; i < count(b, at[k][0]); i++) {
+            if (le(b + record(b, at[k][0], i) + at[k][1], 4) == o) return record(b, at[k][0], i);
+        }
+    }
+    return 0;
+}
+
+/* Rule 11: names that could carry a control byte, an escape sequence or
+ * nothing to a log, or run past NAME; a name a unit needs that's missing;
+ * a name in a format whose names were stripped, or the flag of names
+ * without them; and an unnamed check with a name. */
+void test_rule_11_names(void) {
+    TEST_REQUIRE(start("formats/http1.lss"));
+    uint32_t func0 = record(bad.bytes, LSF_FUNC, 0), unit0 = record(bad.bytes, LSF_UNIT, 0);
+    uint32_t n = name_at(unit0 + 12);
+    bad.bytes[n + 2] = 0x1b;                    /* ESC, in request_head */
+    refused(11, n + 2, "an escape in a name");
+
+    TEST_REQUIRE(start("formats/http1.lss"));
+    n = name_at(func0 + 8);
+    bad.bytes[n + bad.bytes[n]] = 0x9b;         /* CSI, a C1 control, as its last byte */
+    refused(11, n + bad.bytes[n], "a CSI in a name");
+
+    TEST_REQUIRE(start("formats/http1.lss"));
+    bad.bytes[n + 1] = '1';
+    refused(11, n + 1, "a name that starts with a digit");
+    TEST_REQUIRE(start("formats/http1.lss"));
+    bad.bytes[n + 1] = ' ';
+    refused(11, n + 1, "a space in a name");
+
+    TEST_REQUIRE(start("formats/http1.lss"));
+    bad.bytes[n] = 0;
+    refused(11, first_named(n), "an empty name");
+
+    TEST_REQUIRE(start("formats/http1.lss"));
+    put(bad.bytes + func0 + 8, 4, count(bad.bytes, LSF_NAME) - 1);
+    refused(11, func0, "a name that runs past NAME");
+    TEST_REQUIRE(start("formats/http1.lss"));
+    put(bad.bytes + func0 + 8, 4, count(bad.bytes, LSF_NAME));
+    refused(11, func0, "a name past NAME");
+
+    TEST_REQUIRE(start("formats/http1.lss"));
+    put(bad.bytes + unit0 + 12, 4, LSF_NONE32);
+    refused(11, unit0, "a unit without its name");
+
+    TEST_REQUIRE(start("formats/http1.lss"));
+    uint32_t named = LSF_NONE32;
+    for (uint32_t c = 0; c < count(bad.bytes, LSF_CHECK) && named == LSF_NONE32; c++) {
+        if (bad.bytes[record(bad.bytes, LSF_CHECK, c)] == LSF_C_CHECK) named = record(bad.bytes, LSF_CHECK, c);
+    }
+    TEST_REQUIRE(named != LSF_NONE32);
+    bad.bytes[named] = LSF_C_UNNAMED;           /* a check with no name, and a name */
+    refused(11, named, "an unnamed check with a name");
+
+    TEST_REQUIRE(start("formats/http1.lss") && strip(&one, &bad));
+    uint32_t field0 = record(bad.bytes, LSF_FIELD, 0);
+    put(bad.bytes + field0 + 8, 4, 0);
+    refused(11, field0, "a name without NAME");
+    TEST_REQUIRE(strip(&one, &bad));
+    bad.bytes[6] = LSF_FLAG_NAMES;
+    uint32_t g = 0;
+    while (bad.bytes[record(bad.bytes, LSF_FUNC, g) + 18] == LSF_FN_AS) g++;
+    refused(11, record(bad.bytes, LSF_FUNC, g), "the flag of names, without them");
+}
+
 /* --- No change and no cut misleads it ---------------------------------------- */
 
 /* The memory it needs, found by halving: below it, LC_ERR_NOMEM with rule
@@ -926,7 +1060,7 @@ void test_cut_formats(void) {
  * rule at a place inside it, and the same twice. */
 void test_changed_formats(void) {
     static const char *const more[] = { "tests/corpus/constructs.lss", "tests/lsc/code/protocols.lss" };
-    uint32_t kept = 0, refusals[11] = { 0 };
+    uint32_t kept = 0, refusals[12] = { 0 };
     rng_state = 0x2545f4914f6cdd1du;
     for (size_t f = 0; f < FORMAT_COUNT + 2; f++) {
         TEST_REQUIRE(lower_file(f < FORMAT_COUNT ? formats[f] : more[f - FORMAT_COUNT], &one));
@@ -950,13 +1084,13 @@ void test_changed_formats(void) {
             verify(bad.bytes, one.size, one.layout_id, &again);
             TEST_ASSERT(same(&v, &again));
             kept += v.result.error == 0;
-            if (v.r.error.rule <= 10) refusals[v.r.error.rule]++;
+            if (v.r.error.rule <= 11) refusals[v.r.error.rule]++;
         }
     }
     say("  changed formats accepted: ");
     print_number(kept);
     say("; refused, by rule:");
-    for (uint32_t rule = 1; rule <= 10; rule++) {
+    for (uint32_t rule = 1; rule <= 11; rule++) {
         say(" ");
         print_number(refusals[rule]);
     }
@@ -1054,6 +1188,7 @@ int main(int argc, char **argv, char **envp) {
     TEST_RUN(test_rule_8_stacks);
     TEST_RUN(test_rule_9_expressions);
     TEST_RUN(test_rule_10_scopes);
+    TEST_RUN(test_rule_11_names);
     TEST_RUN_TIMEOUT(test_work_memory, 120000);
     TEST_RUN_TIMEOUT(test_cut_formats, 300000);
     TEST_RUN_TIMEOUT(test_changed_formats, 300000);

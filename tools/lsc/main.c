@@ -812,8 +812,8 @@ static void write_report(output *out, const lsc_program *program) {
 }
 
 static const char usage[] =
-    "usage: lsc [--tree | --types | --report | --code] FORMAT.lss...\n"
-    "       lsc --write [--out DIR] FORMAT.lss...\n"
+    "usage: lsc [--tree | --types | --report | --code [--strip-names]] FORMAT.lss...\n"
+    "       lsc --write [--out DIR] [--strip-names] FORMAT.lss...\n"
     "       lsc --run [--split] FORMAT.lss START [NAME=VALUE...] INPUT\n"
     "       lsc --counts FORMAT.lss START [NAME=VALUE...] INPUT\n"
     "\n"
@@ -828,6 +828,9 @@ static const char usage[] =
     "  --write   compile each format and write FORMAT.lsf, FORMAT.lsf.c and\n"
     "            FORMAT.h into DIR, or the current directory\n"
     "  --code    list each format's compiled code\n"
+    "  --strip-names  with --write or --code, leave the names of units, rules,\n"
+    "            types, fields and checks out of the compiled format, for tiny\n"
+    "            builds: an error is then described by numbers\n"
     "  --run     run START, a unit or protocol, over the file INPUT with the\n"
     "            reference interpreter, and print its events; NAME=VALUE gives\n"
     "            each of START's parameters. A run that uses more than the\n"
@@ -915,7 +918,7 @@ static lsc_bytes format_name(const char *path) {
 
 int lsc_main(int argc, char **argv) {
     bool tree = false, types = false, report_bounds = false, run = false, split = false, counted = false;
-    bool write = false, code = false;
+    bool write = false, code = false, strip = false;
     const char *out_dir = NULL;
     int first = 1;
     while (first < argc && argv[first][0] == '-') {
@@ -923,6 +926,8 @@ int lsc_main(int argc, char **argv) {
             write = true;
         } else if (same_text(argv[first], "--code")) {
             code = true;
+        } else if (same_text(argv[first], "--strip-names")) {
+            strip = true;
         } else if (same_text(argv[first], "--out") && first + 1 < argc) {
             out_dir = argv[++first];
         } else if (same_text(argv[first], "--tree")) {
@@ -954,11 +959,13 @@ int lsc_main(int argc, char **argv) {
     }
     int modes = tree + types + report_bounds + run + write + code;
     if (first == argc || modes > 1 || (split && (!run || counted)) || (run && argc - first < 3) ||
-        (out_dir != NULL && !write)) {
+        (out_dir != NULL && !write) || (strip && !write && !code)) {
         if (modes > 1) {
             say(NULL, "--tree, --types, --report, --write, --code and --run or --counts: one of them", NULL);
         } else if (out_dir != NULL && !write) {
             say(NULL, "--out goes with --write", NULL);
+        } else if (strip && !write && !code) {
+            say(NULL, "--strip-names goes with --write or --code", NULL);
         } else if (split && (!run || counted)) {
             say(NULL, "--split goes with --run", NULL);
         } else if (run && argc - first < 3) {
@@ -1022,6 +1029,11 @@ int lsc_main(int argc, char **argv) {
                 } else {
                     say(files[index].path, error.message, NULL);
                 }
+                status = 1;
+                break;
+            }
+            if (strip && !lsc_strip_names(&compiled, &memory)) {
+                say(NULL, "out of memory: lsc ran out of the memory it was given, writing", NULL);
                 status = 1;
                 break;
             }

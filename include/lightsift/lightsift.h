@@ -131,20 +131,47 @@ enum {
     LS_REASON_MEMORY,        /* the memory given ran out */
 };
 
-/* What went wrong, and where. */
+/* What went wrong, and where: plain data, which ls_parse and ls_last_error
+ * fill. A unit's and a named check's numbers are the generated header's
+ * <FORMAT>_UNIT_ and <FORMAT>_CHECK_ constants; a rule's is lsc's, which
+ * `lsc --code --strip-names` lists. */
 typedef struct {
     int32_t  error;      /* LC_ERR_BADMSG; LC_ERR_MSGSIZE for LIMIT and COUNT; LC_ERR_NOMEM for MEMORY; 0 for none */
     uint32_t reason;     /* LS_REASON_* */
-    uint64_t offset;     /* the offset in the input of the byte where it was found */
+    uint64_t offset;     /* where it was found: the byte's offset from the input's start, or a stream's, 0 first;
+                          * inside an `as`, the as's; never past the bytes there were */
     uint32_t unit;       /* the unit being parsed, or LS_NONE in a protocol statement */
-    uint32_t rule;       /* the rule being parsed, or LS_NONE */
-    uint32_t check;      /* for LS_REASON_CHECK, the check, let or query; LS_NONE otherwise */
-    uint32_t _reserved;
+    uint32_t rule;       /* the innermost rule being parsed, or LS_NONE */
+    uint32_t check;      /* for LS_REASON_CHECK in a named check, its <FORMAT>_CHECK_ number; else LS_NONE */
+    uint32_t _reserved;  /* the engine's, for ls_error_describe: a let or a check with no name */
 } ls_error;
 
-/* Add a line that says what `error` is to `out`, naming its unit, rule and
- * check when the compiled format kept their names, and giving their numbers
- * when it didn't. */
+/* Add one line to `out`, without a newline, that says what `error` is, for
+ * a log or a person: its reason and offset, and its unit, rule and check,
+ * each by name when the compiled format kept the names and as #number when
+ * it didn't (lsc --strip-names); those that are LS_NONE are left out. For
+ * example:
+ *
+ *   CHECK at offset 112, unit message_header, rule section, check one_content_type
+ *   CHECK at offset 112, unit #0, rule #5, check #0          (names stripped)
+ *   MISMATCH at offset 33, unit request_head
+ *   CHECK at offset 2, unit listed, let second
+ *   CHECK at offset 2, unit #8, let at line 89                (names stripped)
+ *   CHECK at offset 9, unit record, check at line 31          (a check with no name)
+ *   TRUNCATED at offset 47                                    (in a protocol's statement)
+ *
+ * The names are those of the .lss, which hold only [A-Za-z0-9_], as the
+ * verifier made sure, so the line holds no control byte whatever the
+ * format. Any ls_error may be given, one a caller made among them: .error
+ * 0 is "no error"; a reason that isn't an LS_REASON_ gives the name of
+ * .error instead (EINVAL), and no offset; a unit, rule or check the format
+ * hasn't is written as its number followed by " (unknown)", as each one is
+ * when `format` is NULL. `format` must otherwise be one ls_format_load
+ * accepted. It allocates nothing and can't fail: lc_format keeps to its
+ * buffer and says when the text didn't fit. Any thread may call it, at any
+ * time; it reads the format and the error, and takes time in proportion to
+ * the format's functions and checks, a few microseconds. It is the one call
+ * here that needs liblightc.a, for lc_format. */
 void ls_error_describe(const ls_format *format, const ls_error *error, lc_format *out);
 
 /* --- Parsing a stream ----------------------------------------------------- */

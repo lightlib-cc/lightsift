@@ -200,7 +200,10 @@ expect_error "a source over 16 MiB" 1 "lsc: $tmp/big.lss: over 16 MiB: *" "$lsc"
 # format, into tests/lsc/formats/X.code, and tests/corpus/X.lss into
 # tests/corpus/X.code. --update rewrites them. Then the writer: two runs
 # write the same bytes, the .lsf.c holds the .lsf's, and the header lsc
-# writes for formats/http1.lss is tests/http1.h.
+# writes for formats/http1.lss is tests/http1.h. With --strip-names it
+# writes the same header, and a .lsf without its NAME section: its flags 0,
+# and it ends where NAME started (tests/test_verify.c checks the rest of
+# its bytes against the named one's, and that the verifier accepts it).
 
 for f in tests/lsc/code/*.lss; do
     expect_output --code "$f" "${f%.lss}.code" code
@@ -213,7 +216,12 @@ for f in tests/corpus/*.lss; do
     expect_output --code "$f" "${f%.lss}.code" code
 done
 
-mkdir -p "$tmp/w1" "$tmp/w2"
+# A little-endian u32 of FILE at OFFSET.
+u32() {
+    od -An -tu4 -j "$2" -N 4 "$1" | tr -d ' '
+}
+
+mkdir -p "$tmp/w1" "$tmp/w2" "$tmp/w3"
 for f in formats/*.lss tests/corpus/*.lss tests/lsc/code/*.lss tests/lsc/types/*.lss; do
     name=${f##*/}
     name=${name%.lss}
@@ -229,10 +237,25 @@ for f in formats/*.lss tests/corpus/*.lss tests/lsc/code/*.lss tests/lsc/types/*
             fail "$f: two runs write different $name$suffix"
         fi
     done
-    # The array's bytes are the .lsf's.
-    if [ "$(od -An -v -tx1 "$tmp/w1/$name.lsf" | tr -s ' \n' '  ' | sed 's/^ //; s/ $//')" != \
-         "$(sed -n 's/^    //p' "$tmp/w1/$name.lsf.c" | tr -d ',' | sed 's/0x//g' | tr -s ' \n' '  ' | sed 's/^ //; s/ $//')" ]; then
-        fail "$f: $name.lsf.c doesn't hold $name.lsf"
+    # The array's bytes are the .lsf's, with the names and without.
+    checks=$((checks + 1))
+    if ! "$lsc" --write --strip-names --out "$tmp/w3" "$f" > "$tmp/out" 2>&1; then
+        fail "$f doesn't write with --strip-names"
+        sed 's/^/    /' "$tmp/out"
+        continue
+    fi
+    for w in w1 w3; do
+        if [ "$(od -An -v -tx1 "$tmp/$w/$name.lsf" | tr -s ' \n' '  ' | sed 's/^ //; s/ $//')" != \
+             "$(sed -n 's/^    //p' "$tmp/$w/$name.lsf.c" | tr -d ',' | sed 's/0x//g' | tr -s ' \n' '  ' | sed 's/^ //; s/ $//')" ]; then
+            fail "$f: $w/$name.lsf.c doesn't hold $name.lsf"
+        fi
+    done
+    name_at=$(u32 "$tmp/w1/$name.lsf" $((32 + 16 * 11 + 4)))
+    if ! cmp -s "$tmp/w1/$name.h" "$tmp/w3/$name.h" || [ "$(od -An -tu2 -j 6 -N 2 "$tmp/w3/$name.lsf" | tr -d ' ')" != 0 ] ||
+       [ "$(od -An -tu2 -j 6 -N 2 "$tmp/w1/$name.lsf" | tr -d ' ')" != 1 ] ||
+       [ "$(wc -c < "$tmp/w3/$name.lsf" | tr -d ' ')" != "$name_at" ] || [ "$(u32 "$tmp/w3/$name.lsf" 8)" != "$name_at" ] ||
+       [ "$(u32 "$tmp/w3/$name.lsf" $((32 + 16 * 11 + 8)))" != 0 ]; then
+        fail "$f: --strip-names writes another header, or a .lsf with names"
     fi
 done
 checks=$((checks + 1))
@@ -244,6 +267,16 @@ elif ! cmp -s tests/http1.h "$tmp/w1/http1.h"; then
 fi
 
 expect_error "--out without --write" 2 "lsc: --out goes with --write" "$lsc" --out "$tmp" formats/pcap.lss
+expect_error "--strip-names without --write" 2 "lsc: --strip-names goes with --write or --code" \
+    "$lsc" --strip-names --types formats/pcap.lss
+# --code --strip-names lists the same code, each unit and rule by its number.
+checks=$((checks + 1))
+if ! "$lsc" --code --strip-names formats/http1.lss > "$tmp/stripped" 2>&1 ||
+   [ "$(wc -l < "$tmp/stripped")" != "$(wc -l < tests/lsc/formats/http1.code)" ] ||
+   ! grep -q '^func [0-9]* unit #0$' "$tmp/stripped" || grep -q 'request_head' "$tmp/stripped"; then
+    fail "--code --strip-names: not the code of formats/http1.lss without its names"
+    sed 's/^/    /' "$tmp/stripped" | head -5
+fi
 expect_error "--write and --code" 2 "lsc: --tree, --types, --report, --write, --code and --run or --counts: one of them" \
     "$lsc" --write --code formats/pcap.lss
 expect_error "a directory that isn't there" 1 "lsc: $tmp/none/pcap.lsf: can't write it (*)" \

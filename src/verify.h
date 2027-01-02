@@ -12,6 +12,7 @@
 #define LIGHTSIFT_VERIFY_H
 
 #include <lightc/types.h>
+#include "../tools/lsc/lsf.h"
 
 /* What rule 8 counts: the most of each of the engine's stacks a unit or a
  * protocol can use at once, in entries; the engine gives each its size. */
@@ -31,7 +32,7 @@ typedef struct {
     uint32_t count[LS_STACKS];
 } ls_verify_stacks;
 
-/* Why a format was refused: docs/vm.md's rule, 1 to 10, or 0 when `work`
+/* Why a format was refused: docs/vm.md's rule, 1 to 11, or 0 when `work`
  * was too small; and the offset in the format it found wrong. */
 typedef struct {
     uint32_t rule;
@@ -48,11 +49,24 @@ typedef struct {
     ls_verify_error   error;           /* out, when refused */
 } ls_verify_result;
 
+/* The format as ls_format_load keeps it in an ls_format, for the engine and
+ * ls_error_describe (src/describe.c). */
+#define SEAL 0x6c73666dU   /* set only once the verifier has accepted the bytes */
+
+typedef struct {
+    const uint8_t   *bytes;
+    uint32_t         seal;
+    uint32_t         off[LSF_SECTIONS + 1];     /* each section's offset */
+    uint32_t         count[LSF_SECTIONS + 1];   /* and its records */
+    ls_verify_stacks most;                      /* rule 8: the most entries of each stack anything uses */
+    uint64_t         spare;                     /* twice the largest TYPE: see ls_unit_needs */
+} format;
+
 /* Memory that's always enough for a format of `size` bytes. */
 #define LS_VERIFY_WORK(size) ((size_t)(size) * 3 + ((size_t)256 << 10))
 
 /* Checks the compiled format `compiled`, `size` bytes, against docs/vm.md's
- * ten rules, and computes rule 8's stacks into *result. Returns 0, or
+ * eleven rules, and computes rule 8's stacks into *result. Returns 0, or
  * LC_ERR_BADMSG when a rule refuses it, LC_ERR_INVAL when its layout id
  * isn't `layout_id`, LC_ERR_NOMEM when `work` is too small; result->error
  * says which rule, and where. */

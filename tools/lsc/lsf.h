@@ -35,8 +35,16 @@ enum {
     LSF_TABLE,        /* 256-byte records: dispatch tables, and crc models */
     LSF_KEYS,         /* u64 records: each key list is its count, then its keys */
     LSF_CHECK,        /* lsf_check */
-    LSF_NAME,         /* names: a length byte, then the bytes */
+    LSF_NAME,         /* names, record size 1: see below */
 };
+
+/* NAME: the names the records' `name` fields give, each a length byte, 1
+ * to 255, then that many bytes of [A-Za-z0-9_], the first not a digit
+ * (docs/language.md's names, and lsc's has_x, tag, has and value). A
+ * `name` field is the offset of a name's length byte from the start of
+ * NAME, or LSF_NONE32. With LSF_FLAG_NAMES clear (lsc --strip-names) NAME
+ * is empty and every `name` field is LSF_NONE32: the rest is byte for byte
+ * what lsc writes with the names. */
 
 /* "No index" in a u16, u32 or u64 operand or field. */
 #define LSF_NONE16 0xffffu

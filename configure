@@ -326,7 +326,7 @@ build test-lsc-unit: run \$builddir/test_lsc
     if [ "$SERVE" -eq 1 ]; then
         BUILDS="${BUILDS}build \$builddir/examples/serve.o: cc examples/serve.c | \$builddir/gen/http1.h
   cflags = -I\$builddir/gen \$cflags
-build \$builddir/examples/serve: link \$builddir/examples/serve.o \$builddir/gen/http1.lsf.o \$builddir/engine.o \$builddir/verify.o | $LIGHTC_LIB
+build \$builddir/examples/serve: link \$builddir/examples/serve.o \$builddir/gen/http1.lsf.o \$builddir/engine.o \$builddir/describe.o \$builddir/verify.o | $LIGHTC_LIB
   libs = $LIGHTC_LIB
 build test-serve: serve | \$builddir/examples/serve tests/serve.sh
 "
@@ -362,21 +362,29 @@ BUILDS="${BUILDS}build test-verify: run \$builddir/test_verify
 TARGETS="$TARGETS \$builddir/test_verify"
 TESTS="$TESTS test-verify"
 
-# --- The engine (ROADMAP 3.1) ---
-# src/engine.c builds in every mode, on the verifier. tests/test_engine.c
-# runs it against lsc's reference interpreter, in process, as test_verify
-# does: on lightc's tests/test.h, or on the C library under the sanitizers
-# in hosted mode.
+# --- The engine (ROADMAP 3.1, 3.3) ---
+# src/engine.c builds in every mode, on the verifier, and src/describe.c,
+# ls_error_describe, beside it. tests/test_engine.c runs them against lsc's
+# reference interpreter, in process, as test_verify does: on lightc's
+# tests/test.h, or on the C library under the sanitizers in hosted mode.
+# describe.c writes through lc_format, the one thing of liblightc.a it
+# needs: a hosted build compiles lightc's src/format.c for it, a section a
+# function, and the link drops the rest of that file, which would write to
+# a file descriptor through lightc.
 BUILDS="${BUILDS}build \$builddir/engine.o: cc src/engine.c
+build \$builddir/describe.o: cc src/describe.c
 build \$builddir/test_engine.o: cc tests/test_engine.c
 "
 if [ "$HOSTED" -eq 1 ]; then
     BUILDS="${BUILDS}  cflags = \$cflags -DENGINE_HOSTED -Itools/lsc
-build \$builddir/test_engine: link \$builddir/test_engine.o \$builddir/engine.o$VERIFY_OBJS
+build \$builddir/lc_format.o: cc $LIGHTC/src/format.c
+  cflags = \$cflags -ffunction-sections
+build \$builddir/test_engine: link \$builddir/test_engine.o \$builddir/engine.o \$builddir/describe.o \$builddir/lc_format.o$VERIFY_OBJS
+  ldflags = \$ldflags -Wl,--gc-sections
 "
 else
     BUILDS="${BUILDS}  cflags = \$cflags -I$LIGHTC/tests -Itools/lsc
-build \$builddir/test_engine: link \$builddir/test_engine.o \$builddir/engine.o$VERIFY_OBJS | $LIGHTC_LIB
+build \$builddir/test_engine: link \$builddir/test_engine.o \$builddir/engine.o \$builddir/describe.o$VERIFY_OBJS | $LIGHTC_LIB
   libs = $LIGHTC_LIB
 "
 fi

@@ -222,7 +222,7 @@ typedef struct {
     ls_format format;
 } compiled;
 
-static compiled one, bad;
+static compiled one, bad, stripped;     /* stripped: `one` without its names */
 
 /* The program lowered last, in the block's first half, its source in
  * `source_copy`. */
@@ -269,13 +269,26 @@ static lc_result load(compiled *c) {
     return ls_format_load(&c->format, c->bytes, c->size, c->layout_id, work_end - work, work);
 }
 
+/* `one` as lsc --strip-names writes it, into `stripped`, loaded. */
+static bool strip(void) {
+    lsc_memory memory;
+    lsc_compiled c = { one.bytes, one.size, one.layout_id };
+    lsc_memory_init(&memory, run_block, RUN_SIZE);
+    if (!lsc_strip_names(&c, &memory) || c.size > FORMAT_ROOM) return false;
+    copy(stripped.bytes, c.bytes, c.size);
+    stripped.size = c.size;
+    stripped.layout_id = c.layout_id;
+    return !lc_is_err(load(&stripped));
+}
+
+/* Lowers and loads the format at `path`; for `one`, `stripped` too. */
 static bool lower_file(const char *path, compiled *out) {
     uint8_t *text;
     size_t length;
     if (!read_file(path, &text, &length)) return false;
     bool ok = lower(text, length, out);
     free_file(text);
-    return ok && !lc_is_err(load(out));
+    return ok && !lc_is_err(load(out)) && (out != &one || strip());
 }
 
 /* The line of the source a place is on, as lsc counts them. */
@@ -410,10 +423,21 @@ static bool both(const uint8_t *bytes, size_t length) {
     return same_error(&fault, &error, r.error, input, length);
 }
 
+static bool same_description(const lsc_fault *f, const ls_error *e, const uint8_t *input, size_t length);
+
 /* Whether the engine's error is lsc's: code, reason, offset, unit, rule,
- * and for CHECK the check, its number and its CHECK record. */
+ * and for CHECK the check, its number and its CHECK record; and whether
+ * ls_error_describe says so, with the names and without. */
+static bool same_numbers(const lsc_fault *f, const ls_error *e, int32_t error_code, const uint8_t *input,
+                         size_t length);
+
 static bool same_error(const lsc_fault *f, const ls_error *e, int32_t error_code, const uint8_t *input,
                        size_t length) {
+    return same_numbers(f, e, error_code, input, length) && same_description(f, e, input, length);
+}
+
+static bool same_numbers(const lsc_fault *f, const ls_error *e, int32_t error_code, const uint8_t *input,
+                         size_t length) {
     lsc_fault fault = *f;
     ls_error error = *e;
     lc_result_ptr r = { .error = error_code };
@@ -449,6 +473,110 @@ static bool same_error(const lsc_fault *f, const ls_error *e, int32_t error_code
     const uint8_t *n = b + section(b, LSF_NAME) + name;
     if (name == LSF_NONE32 || n[0] != fault.check.length || !same_bytes(n + 1, fault.check.data, n[0])) {
         disagree("check names", input, length);
+    }
+    return true;
+}
+
+/* --- Descriptions (ROADMAP 3.3) --------------------------------------------- */
+
+/* A line of text, cut at its room. */
+typedef struct {
+    char   text[1024];
+    size_t length;
+} line;
+
+static void add_bytes(line *l, const void *bytes, size_t n) {
+    for (size_t i = 0; i < n && l->length + 1 < sizeof l->text; i++) l->text[l->length++] = ((const char *)bytes)[i];
+    l->text[l->length] = '\0';
+}
+
+static void add_text(line *l, const char *text) { add_bytes(l, text, length_of(text)); }
+
+static void add_number(line *l, uint64_t n) {
+    char text[24];
+    int i = (int)sizeof text;
+    do text[--i] = (char)('0' + n % 10); while ((n /= 10) != 0 && i > 0);
+    add_bytes(l, text + i, sizeof text - (size_t)i);
+}
+
+/* Whether the name at `at` in `b`'s NAME section is `name`. */
+static bool name_is(const uint8_t *b, uint32_t at, lsc_bytes name) {
+    if (at == LSF_NONE32) return false;
+    const uint8_t *n = b + section(b, LSF_NAME) + at;
+    return n[0] == name.length && same_bytes(n + 1, name.data, name.length);
+}
+
+/* The number the named format, `one`, gives what's called `name`: the
+ * UNIT record's index, a rule's FUNC's number, a named CHECK's number. */
+static uint64_t number_named(uint32_t s, lsc_bytes name) {
+    const uint8_t *b = one.bytes;
+    for (uint32_t i = 0; i < count(b, s); i++) {
+        if (s == LSF_UNIT && name_is(b, (uint32_t)le(b + section(b, s) + i * LSF_UNIT_SIZE + 12, 4), name)) return i;
+        const uint8_t *g = b + section(b, s) + i * LSF_FUNC_SIZE;
+        if (s == LSF_FUNC && g[18] == LSF_FN_RULE && name_is(b, (uint32_t)le(g + 8, 4), name)) return le(g + 16, 2);
+        const uint8_t *k = b + section(b, s) + i * LSF_CHECK_SIZE;
+        if (s == LSF_CHECK && k[0] == LSF_C_CHECK && name_is(b, (uint32_t)le(k + 4, 4), name)) return le(k + 2, 2);
+    }
+    return LS_NONE;
+}
+
+/* ", what " and the name, or the number the named format gives it. */
+static void add_named(line *l, const char *what, lsc_bytes name, bool names, uint32_t s) {
+    add_text(l, what);
+    if (names) {
+        add_bytes(l, name.data, name.length);
+    } else {
+        add_text(l, "#");
+        add_number(l, number_named(s, name));
+    }
+}
+
+/* What ls_error_describe must write for the error lsc's interpreter found:
+ * its unit, rule and check by name, or without the names, by the numbers
+ * the named format gives those names; a let and a check with no name by
+ * the line they're written on. */
+static void expected(line *l, const lsc_fault *f, bool names) {
+    add_text(l, lsc_reason_name(f->reason));
+    add_text(l, " at offset ");
+    add_number(l, f->offset);
+    if (f->unit != NULL) add_named(l, ", unit ", f->unit->name, names, LSF_UNIT);
+    if (f->rule != NULL) add_named(l, ", rule ", f->rule->name, names, LSF_FUNC);
+    if (f->reason != LSC_REASON_CHECK) return;
+    if (f->unnamed) {
+        add_text(l, ", check at line ");
+        add_number(l, line_of(f->pos));
+    } else if (f->check.length > 0 && f->let && !names) {
+        add_text(l, ", let at line ");
+        add_number(l, line_of(f->check_pos));
+    } else if (f->check.length > 0) {
+        add_named(l, f->let ? ", let " : ", check ", f->check, names, LSF_CHECK);
+    }
+}
+
+static uint64_t described;
+
+/* The engine's error, described with `one`'s names and with `stripped`'s
+ * numbers, is what lsc's interpreter blames. */
+static bool same_description(const lsc_fault *f, const ls_error *e, const uint8_t *input, size_t length) {
+    for (int names = 1; names >= 0; names--) {
+        line want = { 0 };
+        char got[sizeof want.text];
+        expected(&want, f, names);
+        lc_format out = lc_format_start(got, sizeof got);
+        ls_error_describe(names ? &one.format : &stripped.format, e, &out);
+        lc_format_finish(&out);
+        if (lc_format_has_overflow(&out) || lc_format_length(&out) != want.length ||
+            !same_bytes((const uint8_t *)got, (const uint8_t *)want.text, want.length)) {
+            if (disagreements < 20) {
+                say("  described: ");
+                say(got);
+                say("\n  expected:  ");
+                say(want.text);
+                say("\n");
+            }
+            return disagree(names ? "descriptions" : "descriptions without the names", input, length);
+        }
+        described++;
     }
     return true;
 }
@@ -651,7 +779,8 @@ static void report(void) {
     print_number(errors);
     say(" (checks ");
     print_number(checks);
-    say(")");
+    say("), described with and without names ");
+    print_number(described);
     say(", disagreements ");
     print_number(disagreements);
     say("\n");
@@ -659,7 +788,7 @@ static void report(void) {
 
 static void run_corpus(bool cut_and_change) {
     units_tested = inputs_tested = 0;
-    parses = values = errors = checks = disagreements = cut_runs = changed_runs = 0;
+    parses = values = errors = checks = disagreements = cut_runs = changed_runs = described = 0;
     deep = cut_and_change;
     rng_state = 0x9e3779b97f4a7c15u;
     for (size_t f = 0; f < SOURCE_COUNT; f++) {
@@ -685,14 +814,14 @@ static void run_corpus(bool cut_and_change) {
 void test_corpus(void) {
     run_corpus(false);
     TEST_ASSERT_EQ(disagreements, 0u);
-    TEST_ASSERT(units_tested >= 38 && inputs_tested >= 429 && values > 0 && errors > 0);
+    TEST_ASSERT(units_tested >= 38 && inputs_tested >= 429 && values > 0 && errors > 0 && described == 2 * errors);
 }
 
 /* And every cut of each, and changes to each. */
 void test_cuts_and_changes(void) {
     run_corpus(true);
     TEST_ASSERT_EQ(disagreements, 0u);
-    TEST_ASSERT(cut_runs > 10000 && changed_runs > 1000);
+    TEST_ASSERT(cut_runs > 10000 && changed_runs > 1000 && described == 2 * errors);
 }
 
 /* --- Streams ------------------------------------------------------------------ */
@@ -930,7 +1059,7 @@ static void splits(const uint8_t *input, size_t length) {
  * corpus, in pieces. */
 static void split_corpus(size_t first, size_t last, uint64_t seed) {
     units_tested = inputs_tested = 0;
-    parses = values = errors = checks = disagreements = cut_runs = changed_runs = 0;
+    parses = values = errors = checks = disagreements = cut_runs = changed_runs = described = 0;
     streams = split_points = stream_events = stream_values = stream_errors = small_streams = small_limits = 0;
     streaming = deep = true;
     rng_state = seed;
@@ -967,11 +1096,13 @@ static void split_corpus(size_t first, size_t last, uint64_t seed) {
     print_number(stream_values);
     say("), errors compared ");
     print_number(stream_errors);
+    say(", described with and without names ");
+    print_number(described);
     say(", disagreements ");
     print_number(disagreements);
     say("\n");
     TEST_ASSERT_EQ(disagreements, 0u);
-    TEST_ASSERT(streams > 1000 && stream_values > 0 && stream_errors > 0);
+    TEST_ASSERT(streams > 1000 && stream_values > 0 && stream_errors > 0 && described == 2 * stream_errors);
 }
 
 /* The formats with protocols, and the constructs. */
@@ -1004,7 +1135,8 @@ static const char *const small_inputs[] = {
 };
 
 void test_small_windows(void) {
-    TEST_REQUIRE(lower((const uint8_t *)small_source, sizeof small_source - 1, &one) && !lc_is_err(load(&one)));
+    TEST_REQUIRE(lower((const uint8_t *)small_source, sizeof small_source - 1, &one) && !lc_is_err(load(&one)) &&
+                 strip());
     streams = small_streams = small_limits = disagreements = 0;
     rng_state = 0x452821e638d01377u;
     arg_count = 0;
@@ -1087,13 +1219,13 @@ static void random_inputs(const char *path) {
  * corpus, and use what the formats don't, such as MUL, GE and INDEX. */
 void test_lsc_sources(void) {
     units_tested = inputs_tested = sources_tested = 0;
-    parses = values = errors = checks = disagreements = cut_runs = changed_runs = 0;
+    parses = values = errors = checks = disagreements = cut_runs = changed_runs = described = 0;
     rng_state = 0x5851f42d4c957f2du;
     each_entry("tests/lsc/code", ".lss", random_inputs);
     each_entry("tests/lsc/types", ".lss", random_inputs);
     report();
     TEST_ASSERT_EQ(disagreements, 0u);
-    TEST_ASSERT(sources_tested >= 10 && values > 0 && errors > 0);
+    TEST_ASSERT(sources_tested >= 10 && values > 0 && errors > 0 && described == 2 * errors);
 }
 
 /* --- The API's edges ------------------------------------------------------------ */
@@ -1141,6 +1273,154 @@ void test_api(void) {
     bad.bytes[0] ^= 1;
     TEST_ASSERT_EQ(load(&bad).error, LC_ERR_BADMSG);
     TEST_ASSERT_EQ(ls_parse(&bad.format, 0, NULL, 0, input, 0, memory_end - 4096, 4096, &error).error, LC_ERR_INVAL);
+}
+
+/* --- ls_error_describe's edges ---------------------------------------------------- */
+
+/* `error` described for `format` into `room` bytes that end at a guard
+ * page, into *l; false if the text has a byte outside ' ' to '~'. */
+static bool describe(const ls_format *format, const ls_error *error, size_t room, line *l) {
+    char *at = (char *)window_end - room;
+    lc_format out = lc_format_start(at, room);
+    ls_error_describe(format, error, &out);
+    lc_format_finish(&out);
+    l->length = 0;
+    add_bytes(l, at, lc_format_length(&out));
+    for (size_t i = 0; i < l->length; i++) {
+        if (l->text[i] < ' ' || l->text[i] > '~') return false;
+    }
+    return true;
+}
+
+/* A copy of a format's bytes that ends at a guard page, or under the
+ * sanitizers is exactly its size, at *at, loaded into *format. */
+static bool load_copy(const compiled *c, uint8_t *end, uint8_t **copied, ls_format *format) {
+#ifdef ENGINE_HOSTED
+    (void)end;
+    uint8_t *at = *copied = malloc(c->size);
+    if (at == NULL) return false;
+#else
+    uint8_t *at = *copied = end - c->size;
+#endif
+    copy(at, c->bytes, c->size);
+    size_t work = LS_FORMAT_WORK(c->size);
+    return !lc_is_err(ls_format_load(format, at, c->size, c->layout_id, work_end - work, work));
+}
+
+static bool says(const ls_format *format, const ls_error *error, const char *text) {
+    line l;
+    if (!describe(format, error, 512, &l) || l.length != length_of(text) ||
+        !same_bytes((const uint8_t *)l.text, (const uint8_t *)text, l.length)) {
+        say("  described: ");
+        say(l.text);
+        say("\n  expected:  ");
+        say(text);
+        say("\n");
+        return false;
+    }
+    return true;
+}
+
+/* A few errors' text exactly, an HTTP request with two Host fields among
+ * them, with names, without, and with no format; then ls_errors made at
+ * random, any value in each field, for formats with names and without and
+ * for none, into rooms of every size: the text fits, holds only ' ' to '~',
+ * and the format, which ends at a guard page or is exactly its size under
+ * AddressSanitizer, is read nowhere outside it. */
+void test_describe(void) {
+    static ls_format named, bare;
+    static const uint8_t twice[] = "GET / HTTP/1.1\r\nHost: a\r\nHost: b\r\n\r\n";
+    uint8_t *copies[2] = { NULL, NULL };
+    TEST_REQUIRE(lower_file("formats/http1.lss", &one));
+    TEST_REQUIRE(load_copy(&one, input_end, &copies[0], &named) && load_copy(&stripped, feed_end, &copies[1], &bare));
+    TEST_ASSERT(stripped.size < one.size && (stripped.bytes[6] & LSF_FLAG_NAMES) == 0);
+
+    ls_error none = { 0 }, e = { .error = LC_ERR_BADMSG, .reason = LS_REASON_MISMATCH, .offset = 5, .unit = 0,
+                                 .rule = LS_NONE, .check = LS_NONE };
+    TEST_ASSERT(says(&named, &none, "no error") && says(NULL, NULL, "no error"));
+    TEST_ASSERT(says(&named, &e, "MISMATCH at offset 5, unit request_head"));
+    TEST_ASSERT(says(&bare, &e, "MISMATCH at offset 5, unit #0"));
+    TEST_ASSERT(says(NULL, &e, "MISMATCH at offset 5, unit #0 (unknown)"));
+    e.unit = 99;
+    e.offset = UINT64_MAX;
+    TEST_ASSERT(says(&named, &e, "MISMATCH at offset 18446744073709551615, unit #99 (unknown)"));
+    e = (ls_error){ .error = LC_ERR_INVAL, .unit = LS_NONE, .rule = LS_NONE, .check = LS_NONE };
+    TEST_ASSERT(says(&named, &e, "EINVAL"));
+
+    ls_needs needs;
+    TEST_REQUIRE(!lc_is_err(ls_unit_needs(&named, 0, &needs)));
+    uint8_t *input = input_end - FORMAT_ROOM - (sizeof twice - 1);
+    copy(input, twice, sizeof twice - 1);
+    TEST_ASSERT_EQ(ls_parse(&named, 0, NULL, 0, input, sizeof twice - 1, memory_end - needs.memory, needs.memory,
+                            &e).error, LC_ERR_BADMSG);
+    TEST_ASSERT(says(&named, &e, "CHECK at offset 36, unit request_head, check one_host"));
+    TEST_ASSERT(says(&bare, &e, "CHECK at offset 36, unit #0, check #6"));
+
+    /* Rooms of every size, from none: the text cut to fit, and NUL-ended. */
+    line whole, cut;
+    TEST_REQUIRE(describe(&named, &e, 512, &whole));
+    for (size_t room = 0; room <= whole.length + 1; room++) {
+        TEST_ASSERT(describe(&named, &e, room, &cut));
+        TEST_ASSERT(cut.length == (room == 0 ? 0 : room - 1 < whole.length ? room - 1 : whole.length));
+        TEST_ASSERT(same_bytes((const uint8_t *)cut.text, (const uint8_t *)whole.text, cut.length));
+        TEST_ASSERT(room == 0 || (window_end - room)[cut.length] == 0);
+    }
+
+    /* Any ls_error. */
+    static const int32_t codes[] = { 0, LC_ERR_BADMSG, LC_ERR_MSGSIZE, LC_ERR_NOMEM, LC_ERR_INVAL, -1, INT32_MIN };
+    const ls_format *formats[] = { &named, &bare, NULL };
+    uint32_t units = count(one.bytes, LSF_UNIT), checks_ = count(one.bytes, LSF_CHECK), bad_texts = 0;
+    rng_state = 0x6a09e667f3bcc908u;
+    for (uint32_t round = 0; round < 30000; round++) {
+        uint32_t f[4];
+        for (int i = 0; i < 4; i++) {         /* LS_NONE, a number near the format's, or any */
+            uint64_t r = next_random();
+            f[i] = r % 4 == 0 ? LS_NONE
+                 : r % 4 == 1 ? (uint32_t)(r >> 8) : (uint32_t)((r >> 8) % (units + checks_ + 40));
+        }
+        uint64_t r = next_random();
+        e = (ls_error){ .error = codes[r % 7] != -1 ? codes[r % 7] : (int32_t)(r >> 32),
+                        .reason = (r >> 8) % 3 == 0 ? (uint32_t)(r >> 16) : (uint32_t)((r >> 16) % 12),
+                        .offset = next_random() >> (next_random() % 64), .unit = f[0], .rule = f[1], .check = f[2],
+                        ._reserved = f[3] == LS_NONE ? 0 : f[3] };
+        for (int k = 0; k < 3; k++) {
+            line l;
+            size_t room = round % 8 == 0 ? next_random() % 300 : 512;
+            bad_texts += !describe(formats[k], &e, room, &l);
+            TEST_ASSERT(l.length < 512 && (room == 0 ? l.length == 0 : l.length < room));
+        }
+    }
+    TEST_ASSERT_EQ(bad_texts, 0u);
+
+    /* A check in a rule, a check with no name, and a let, by name and
+     * without: a let and an unnamed check by their lines. */
+    static const char source[] = "rule pair = { a: u8; check ordered: a < 9; };\n"
+                                 "unit u limit 16 = {\n"
+                                 "  p: pair;\n"
+                                 "  n: u8;\n"
+                                 "  check n < 5;\n"
+                                 "  items: u8{n};\n"
+                                 "  let second = items[1];\n"
+                                 "};\n";
+    static const struct { const char *input, *named, *bare; } small[] = {
+        { "\x09", "CHECK at offset 1, unit u, rule pair, check ordered",
+          "CHECK at offset 1, unit #0, rule #0, check #0" },
+        { "\x01\x07", "CHECK at offset 2, unit u, check at line 5", "CHECK at offset 2, unit #0, check at line 5" },
+        { "\x01\x01\x05", "CHECK at offset 3, unit u, let second", "CHECK at offset 3, unit #0, let at line 7" },
+    };
+    TEST_REQUIRE(lower((const uint8_t *)source, sizeof source - 1, &one) && !lc_is_err(load(&one)) && strip());
+    for (size_t i = 0; i < sizeof small / sizeof small[0]; i++) {
+        size_t length = length_of(small[i].input);
+        uint8_t *at = input_end - FORMAT_ROOM - length;
+        copy(at, (const uint8_t *)small[i].input, length);
+        ls_error x;
+        TEST_ASSERT(ls_parse(&one.format, 0, NULL, 0, at, length, memory_end - 4096, 4096, &x).error == LC_ERR_BADMSG);
+        TEST_ASSERT(says(&one.format, &x, small[i].named) && says(&stripped.format, &x, small[i].bare));
+    }
+#ifdef ENGINE_HOSTED
+    free(copies[0]);
+    free(copies[1]);
+#endif
 }
 
 /* --- Compiled formats changed ----------------------------------------------------- */
@@ -1191,9 +1471,11 @@ static void hostile_stream(uint32_t id, uint32_t start, const uint8_t *input, si
                                            e.data.data + e.data.length <= window_end);
         if (e.kind != LS_DONE && e.kind != LS_ERROR) continue;
         ls_error error = ls_last_error(&stream);
+        line l;
         TEST_ASSERT(e.kind == LS_DONE ? error.error == 0
                                       : error.reason >= LS_REASON_MISMATCH && error.reason <= LS_REASON_MEMORY &&
-                                        error.offset <= length + LSF_NONE16);
+                                        error.offset <= length);
+        TEST_ASSERT(describe(&bad.format, &error, 512, &l));
         return;
     }
 }
@@ -1213,12 +1495,14 @@ static void hostile_input(const char *path) {
         size_t size = needs.memory < MEMORY_ROOM ? needs.memory : MEMORY_ROOM;
         lc_result_ptr r = ls_parse(&bad.format, u, NULL, 0, input, length, memory_end - size, size, &error);
         hostile_parses++;
-        /* An offset past the input is an ALT's, which looks as far ahead
-         * as its depth, a u16, says. */
+        /* No offset past the input, though an ALT looks as far ahead as
+         * its depth, a u16, says; and the description holds no control byte. */
+        line l;
         TEST_ASSERT(r.error == error.error);
         TEST_ASSERT(r.error == 0 || r.error == LC_ERR_INVAL ||
                     (error.reason >= LS_REASON_MISMATCH && error.reason <= LS_REASON_MEMORY &&
-                     error.offset <= length + LSF_NONE16));
+                     error.offset <= length));
+        TEST_ASSERT(describe(&bad.format, &error, 512, &l));
         if (length <= 16384) hostile_stream(u, LS_START_UNIT, input, length);
     }
     for (uint32_t p = 0; p < count(bad.bytes, LSF_PROTO) && length <= 65536; p++) hostile_stream(p, 0, input, length);
@@ -1289,6 +1573,7 @@ int main(int argc, char **argv, char **envp) {
         return 1;
     }
     TEST_RUN(test_api);
+    TEST_RUN(test_describe);
     TEST_RUN_TIMEOUT(test_small_windows, 300000);
     TEST_RUN_TIMEOUT(test_corpus, 300000);
     TEST_RUN_TIMEOUT(test_lsc_sources, 300000);

@@ -2,7 +2,7 @@
  * verify.c — the verifier (docs/vm.md, The verifier; ROADMAP 2.2).
  *
  * ls_verify trusts nothing lsc wrote. It checks the header and the records
- * (rules 1 and 2), then walks each function's code, structured as it is,
+ * (rules 1, 2 and 11), then walks each function's code, structured as it is,
  * keeping the type of every expression slot, what's open on the control
  * stack, which arm each variant being built holds, which units are bound,
  * and the fewest bytes consumed to each point (rules 3 to 6, 9 and 10).
@@ -36,7 +36,7 @@
 #define UNSET       0xfffffffeu
 #define UNTAGGED    0xffffu
 
-enum { STRUCTURE = 1, TYPES, DECODING, SHAPES, WRITES, PROGRESS, RECURSION, STACKS, EXPRESSIONS, SCOPES };
+enum { STRUCTURE = 1, TYPES, DECODING, SHAPES, WRITES, PROGRESS, RECURSION, STACKS, EXPRESSIONS, SCOPES, NAMES };
 
 /* A value on the expression stack: its kind, an optional's value's kind
  * above it, and the TYPE of a list, record or variant. PEND marks a value
@@ -193,8 +193,23 @@ static bool aggregate(const vf *f, uint32_t t) {
     return k == LSF_T_RECORD || k == LSF_T_VARIANT || k == LSF_T_OPTIONAL;
 }
 
-static bool name_ok(const vf *f, uint32_t o) {
-    return o == NO || (o < f->len[LSF_NAME] && (uint64_t)o + 1 + f->b[f->off[LSF_NAME] + o] <= f->len[LSF_NAME]);
+/* Rule 11: a name field is NO, or a name inside NAME: 1 to 255 bytes of
+ * [A-Za-z0-9_], the first no digit, which ls_error_describe copies as they
+ * are. With LSF_FLAG_NAMES set, a `must` one (a unit's, protocol's, rule's,
+ * check's or let's) isn't NO. A bad byte is refused where it is. */
+static bool name_ok(vf *f, uint32_t o, bool must) {
+    if (o == NO) return !must || !(f->b[6] & LSF_FLAG_NAMES);
+    if (o >= f->len[LSF_NAME]) return false;
+    const uint8_t *p = f->b + f->off[LSF_NAME] + o;
+    if (*p == 0 || *p > f->len[LSF_NAME] - o - 1) return false;
+    for (uint32_t i = 1; i <= *p; i++) {
+        uint8_t c = p[i] | 32;
+        if (!((c >= 'a' && c <= 'z') || p[i] == '_' || (i > 1 && p[i] >= '0' && p[i] <= '9'))) {
+            f->at = f->off[LSF_NAME] + o + i;
+            return false;
+        }
+    }
+    return true;
 }
 
 static uint64_t add(uint64_t a, uint64_t b) { return a > INF - b ? INF : a + b; }
@@ -285,7 +300,7 @@ static bool records(vf *f) {
         uint8_t kind = r[18], result = r[19], rk = r[20];
         f->at = at_rec(f, LSF_FUNC, g);
         f->owner[g] = NO;
-        NEED(le(r, 4) == code && size >= 1 && size <= f->len[LSF_CODE] - code && name_ok(f, (uint32_t)le(r + 8, 4)) &&
+        NEED(le(r, 4) == code && size >= 1 && size <= f->len[LSF_CODE] - code &&
              kind >= LSF_FN_RULE && kind <= LSF_FN_AS && result <= LSF_RESULT_OPTIONAL && le(r + 21, 3) == 0 &&
              (frame == LSF_NONE16 || (frame < nt && tkind(f, frame) == LSF_T_FRAME)), STRUCTURE);
         code += size;
@@ -303,6 +318,7 @@ static bool records(vf *f) {
         }
         NEED(ok && (kind == LSF_FN_RULE || kind == LSF_FN_AS || result == LSF_RESULT_NONE) &&
              (kind != LSF_FN_AS || le(r + 16, 2) == LSF_NONE16), STRUCTURE);
+        NEED(name_ok(f, (uint32_t)le(r + 8, 4), kind != LSF_FN_AS), NAMES);
     }
     f->at = f->off[LSF_FUNC];
     NEED(code == f->len[LSF_CODE], STRUCTURE);
@@ -312,8 +328,8 @@ static bool records(vf *f) {
         f->at = at_rec(f, LSF_UNIT, u);
         NEED(g < nf && skip < nf && gfield(f, g, 18, 1) == LSF_FN_UNIT && gfield(f, skip, 18, 1) == LSF_FN_UNIT &&
              f->owner[g] == NO && (skip == g || f->owner[skip] == NO) && gfield(f, g, 16, 2) == u &&
-             gfield(f, skip, 16, 2) == u && (t == NO || aggregate(f, t)) && name_ok(f, (uint32_t)le(r + 12, 4)) &&
-             le(r + 36, 4) == 0, STRUCTURE);
+             gfield(f, skip, 16, 2) == u && (t == NO || aggregate(f, t)) && le(r + 36, 4) == 0, STRUCTURE);
+        NEED(name_ok(f, (uint32_t)le(r + 12, 4), true), NAMES);
         f->owner[g] = u;
         if (skip != g) f->owner[skip] = u | SKIP_ROLE;
     }
@@ -322,8 +338,8 @@ static bool records(vf *f) {
         uint32_t g = (uint32_t)le(r, 4), vars = (uint32_t)le(r + 4, 4);
         f->at = at_rec(f, LSF_PROTO, p);
         NEED(g < nf && gfield(f, g, 18, 1) == LSF_FN_PROTOCOL && f->owner[g] == NO && gfield(f, g, 16, 2) == p &&
-             name_ok(f, (uint32_t)le(r + 12, 4)) &&
              (vars == NO || (vars < nt && tkind(f, vars) == LSF_T_FRAME)), STRUCTURE);
+        NEED(name_ok(f, (uint32_t)le(r + 12, 4), true), NAMES);
         for (uint32_t i = 0; vars != NO && i < tcount(f, vars); i++) {
             uint8_t k = fkind(f, tfirst(f, vars) + i);
             NEED(k >= LSF_K_U8 && k <= LSF_K_BOOL && k != LSF_K_F32 && k != LSF_K_F64, STRUCTURE);
@@ -338,8 +354,9 @@ static bool records(vf *f) {
     for (uint32_t c = 0; c < f->n[LSF_CHECK]; c++) {
         const uint8_t *r = rec(f, LSF_CHECK, c);
         f->at = at_rec(f, LSF_CHECK, c);
-        NEED(r[0] >= LSF_C_CHECK && r[0] <= LSF_C_LET && r[1] == 0 && name_ok(f, (uint32_t)le(r + 4, 4)) &&
-             le(r + 12, 4) <= le(r + 16, 4) && le(r + 16, 4) <= f->len[LSF_CODE], STRUCTURE);
+        NEED(r[0] >= LSF_C_CHECK && r[0] <= LSF_C_LET && r[1] == 0 && le(r + 12, 4) <= le(r + 16, 4) &&
+             le(r + 16, 4) <= f->len[LSF_CODE], STRUCTURE);
+        NEED(r[0] == LSF_C_UNNAMED ? le(r + 4, 4) == NO : name_ok(f, (uint32_t)le(r + 4, 4), true), NAMES);
     }
     return true;
 }
@@ -355,7 +372,8 @@ static bool types(vf *f) {
         f->at = at_rec(f, LSF_TYPE, k);
         NEED(kind >= LSF_T_RECORD && kind <= LSF_T_FRAME && r[1] == 0 && align >= 1 && align <= 8 &&
              (align & (align - 1)) == 0 && size % align == 0 && size <= INT32_MAX && first == next &&
-             count <= nfd - next && name_ok(f, (uint32_t)le(r + 16, 4)), TYPES);
+             count <= nfd - next, TYPES);
+        NEED(name_ok(f, (uint32_t)le(r + 16, 4), false), NAMES);
         NEED(kind == LSF_T_LIST ? count == 1 && size == 16 && align == 8
              : kind == LSF_T_OPTIONAL ? count == 2
              : kind == LSF_T_VARIANT ? count >= 1
@@ -368,7 +386,8 @@ static bool types(vf *f) {
             uint32_t o = (uint32_t)le(fr, 4), fk = fr[4], ft = (uint32_t)le(fr + 6, 2);
             f->holder[i] = (uint16_t)k;
             f->at = at_rec(f, LSF_FIELD, i);
-            NEED(fk <= LSF_K_OPTIONAL && fr[5] == 0 && name_ok(f, (uint32_t)le(fr + 8, 4)), TYPES);
+            NEED(fk <= LSF_K_OPTIONAL && fr[5] == 0, TYPES);
+            NEED(name_ok(f, (uint32_t)le(fr + 8, 4), false), NAMES);
             bool value = fk >= LSF_K_U8 && fk <= LSF_K_POINTER;
             NEED(kind == LSF_T_RECORD ? value || fk == LSF_K_PRESENCE
                  : kind == LSF_T_VARIANT ? (j == 0 ? fk == LSF_K_TAG : value || fk == LSF_K_NONE)

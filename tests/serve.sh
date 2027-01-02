@@ -3,9 +3,11 @@
 #
 # Each conversation goes in whole, in reads of 7 bytes and one byte at a
 # time, so requests reach the engine split at every place: three requests
-# pipelined, one with a Content-Length body, one chunked; and a request
+# pipelined, one with a Content-Length body, one chunked; a request with
+# two Host fields, refused by a check; and a request
 # whose target holds a control byte, which gets a 400, ends the
-# connection, and never reaches the log on stderr.
+# connection, and never reaches the log on stderr: what does is the line
+# ls_error_describe writes, which holds no byte of the request.
 set -u
 serve=$1
 dir=$(mktemp -d) || exit 1
@@ -31,12 +33,17 @@ check "pipelined, sized and chunked requests"
 
 printf 'GET / HTTP/1.1\r\nHost: a\r\n\r\nGET /a\033[2Jb HTTP/1.1\r\nHost: a\r\n\r\nGET / HTTP/1.1\r\nHost: a\r\n\r\n' > "$dir/in"
 printf 'HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\nhello\nHTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n' > "$dir/out.want"
-printf 'GET / 200 body 0\n' > "$dir/log.want"
+printf 'GET / 200 body 0\nrefused: MISMATCH at offset 33, unit request_head\n' > "$dir/log.want"
 check "a control byte in the target"
+
+printf 'GET / HTTP/1.1\r\nHost: a\r\nHost: b\r\n\r\n' > "$dir/in"
+printf 'HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n' > "$dir/out.want"
+printf 'refused: CHECK at offset 36, unit request_head, check one_host\n' > "$dir/log.want"
+check "two Host fields"
 
 printf 'GET / HTTP/1.1\r\nHost: a\r\nContent-Length: 2\r\n\r\nh' > "$dir/in"
 printf 'HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n' > "$dir/out.want"
-: > "$dir/log.want"
+printf 'refused: TRUNCATED at offset 47\n' > "$dir/log.want"
 check "a body cut short"
 
 [ "$failed" -eq 0 ] && echo "serve.sh: all passed"

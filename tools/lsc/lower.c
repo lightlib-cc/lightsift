@@ -2764,3 +2764,43 @@ bool lsc_lower(lsc_program *program, lsc_memory *memory, lsc_compiled *out, lsc_
     out->layout_id = id;
     return true;
 }
+
+/* --- Leaving the names out: lsc --strip-names --------------------------------------- */
+
+static uint32_t get32(const uint8_t *p) {
+    return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+
+static void set32(uint8_t *p, uint32_t v) {
+    for (int i = 0; i < 4; i++) p[i] = (uint8_t)(v >> (8 * i));
+}
+
+bool lsc_strip_names(lsc_compiled *compiled, lsc_memory *memory) {
+    /* Each section with names: its `name` field's place in a record, and the record's size. */
+    static const struct { uint8_t section, at, size; } fields[] = {
+        { LSF_FUNC, 8, LSF_FUNC_SIZE }, { LSF_UNIT, 12, LSF_UNIT_SIZE }, { LSF_PROTO, 12, LSF_PROTO_SIZE },
+        { LSF_TYPE, 16, LSF_TYPE_SIZE }, { LSF_FIELD, 8, LSF_FIELD_SIZE }, { LSF_CHECK, 4, LSF_CHECK_SIZE },
+    };
+    const uint8_t *in = compiled->bytes;
+    if (compiled->size < LSF_HEADER_SIZE + 16 * LSF_SECTIONS) return false;
+    uint8_t *b = lsc_allocate(memory, compiled->size);
+    if (b == NULL) return false;
+    for (uint32_t i = 0; i < compiled->size; i++) b[i] = in[i];
+    uint8_t *table = b + LSF_HEADER_SIZE;
+    for (uint32_t k = 0; k < sizeof fields / sizeof fields[0]; k++) {
+        const uint8_t *e = table + 16 * (fields[k].section - 1);
+        uint32_t off = get32(e + 4), count = get32(e + 12);
+        if ((uint64_t)off + (uint64_t)count * fields[k].size > compiled->size) return false;
+        for (uint32_t i = 0; i < count; i++) set32(b + off + i * fields[k].size + fields[k].at, LSF_NONE32);
+    }
+    uint8_t *name = table + 16 * (LSF_NAME - 1);
+    uint32_t end = get32(name + 4);         /* NAME is the last section, and starts 4-byte aligned */
+    if (end > compiled->size) return false;
+    b[6] &= (uint8_t)~LSF_FLAG_NAMES;
+    set32(b + 8, end);
+    set32(name + 8, 0);
+    set32(name + 12, 0);
+    compiled->bytes = b;
+    compiled->size = end;
+    return true;
+}

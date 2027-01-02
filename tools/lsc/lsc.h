@@ -662,6 +662,8 @@ typedef struct {
     const lsc_decl *rule;     /* the innermost rule being parsed, or NULL */
     lsc_bytes       check;    /* CHECK: the check's or let's name, or none */
     bool            unnamed;  /* CHECK: a check with no name, named after its line: pos's */
+    bool            let;      /* CHECK: `check` is a let's name */
+    lsc_pos         check_pos; /* CHECK in a check or let: where it is written */
     lsc_pos         pos;      /* the term, expression or statement that found it */
     const char     *internal; /* set when the interpreter itself failed, and nothing else is */
 } lsc_fault;
@@ -748,6 +750,13 @@ typedef struct {
  * the first error in `error`: what the format can't hold, such as a count
  * bound past 2^32 - 2. */
 bool lsc_lower(lsc_program *program, lsc_memory *memory, lsc_compiled *out, lsc_error *error);
+
+/* Leave the names out of `compiled`, which lsc_lower wrote, for lsc
+ * --strip-names: a copy in `memory`, its flag LSF_FLAG_NAMES clear, its
+ * NAME section empty and every record's `name` field LSF_NONE32, the rest
+ * byte for byte the same (tools/lsc/lsf.h, NAME). False when `memory` runs
+ * out. */
+bool lsc_strip_names(lsc_compiled *compiled, lsc_memory *memory);
 
 /* The layout id of `program`'s C types: FNV-1a 64 over lsc_dump_layout's
  * text, so that two programs whose types are laid out the same have the

@@ -188,7 +188,7 @@ typedef struct {
     uint64_t           max_depth;     /* the unit's depth, or FAR */
 
     lsc_bytes          check;         /* the check or let being evaluated */
-    bool               unnamed;
+    bool               unnamed, let;
     lsc_pos            check_pos;
     as_context        *as;
     uint32_t           as_level;
@@ -227,6 +227,8 @@ static bool fail(rt *r, uint8_t reason, uint64_t offset, lsc_pos pos) {
     if (reason == LSC_REASON_CHECK) {
         f->check = r->check;
         f->unnamed = r->unnamed;
+        f->let = r->let;
+        f->check_pos = r->check_pos;
         if (r->unnamed) {
             f->pos = r->check_pos;
         }
@@ -738,14 +740,15 @@ static bool term(rt *r, const lsc_term *t, dest d);
 /* A check or let being evaluated, which a CHECK error names. */
 typedef struct {
     lsc_bytes check;
-    bool      unnamed;
+    bool      unnamed, let;
     lsc_pos   check_pos;
 } check_context;
 
 static check_context enter_check(rt *r, lsc_bytes name, bool unnamed, lsc_pos pos) {
-    check_context saved = { r->check, r->unnamed, r->check_pos };
+    check_context saved = { r->check, r->unnamed, r->let, r->check_pos };
     r->check = name;
     r->unnamed = unnamed;
+    r->let = false;
     r->check_pos = pos;
     return saved;
 }
@@ -753,6 +756,7 @@ static check_context enter_check(rt *r, lsc_bytes name, bool unnamed, lsc_pos po
 static void leave_check(rt *r, check_context saved) {
     r->check = saved.check;
     r->unnamed = saved.unnamed;
+    r->let = saved.let;
     r->check_pos = saved.check_pos;
 }
 
@@ -1793,6 +1797,7 @@ static bool record(rt *r, const lsc_term *t, dest d) {
         case LSC_I_LET: {
             value v;
             check_context saved = enter_check(r, i->name, false, i->pos);
+            r->let = true;
             ok = eval(r, i->expr, &v);
             leave_check(r, saved);
             ok = ok && put(r, member_dest(type, i->member, data), i->member->type, &v);

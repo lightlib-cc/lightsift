@@ -71,7 +71,9 @@ case LS_VALUE:                             /* recognized whole, every check pass
     break;
 case LS_DATA:                              /* the body, framed by the format's rules */
     ...
-case LS_ERROR:                             /* final: the reason and the offset */
+case LS_ERROR:                             /* final: what failed, and where */
+    error = ls_last_error(&state);         /* the reason, the offset, the unit, rule and check */
+    ls_error_describe(&format, &error, &log_line);   /* CHECK at offset 36, unit request_head, check one_host */
     ...
 }
 ```
@@ -98,7 +100,8 @@ These hold for every format the verifier accepts, and every input:
 6. **Recognition before use.** A value is delivered only after its whole unit
    has been recognized and checked.
 7. **Precise errors.** An error is final and says what failed and at which
-   byte offset.
+   byte offset, in which unit, rule and check: by name, or by number in a
+   format compiled without its names.
 
 ## Principles
 
@@ -150,6 +153,8 @@ build/lsc/lsc --tree formats/http1.lss     # the syntax tree
 build/lsc/lsc --report formats/http1.lss   # the bounds of each unit and protocol
 build/lsc/lsc --run formats/json.lss document in.json      # parse a file, print the events
 build/lsc/lsc --counts formats/json.lss document in.json   # how it ended, and what it used
+build/lsc/lsc --write --out build formats/http1.lss         # http1.lsf, http1.lsf.c and http1.h
+build/lsc/lsc --write --strip-names formats/http1.lss       # the same, the names left out of the .lsf
 ```
 
 The `hosted` mode builds with the C library under AddressSanitizer and

@@ -39,7 +39,7 @@
  *     a body's start and END                          function, every body ends on its END
  *   a class, literal, table, key list, type,       1 and 3: every operand names a record that
  *     field, check, function or parameter            exists, inside its section; LIT's bytes
- *                                                    and NAME's lie inside them
+ *                                                    lie inside it
  *   ALT's branch number, from a table entry        1: every entry names a branch the ALT has
  *   SWITCH's binary search                         1: every key list is strictly increasing
  *   a popped value's kind (span, list, pointer,    4: each instruction finds the types it pops,
@@ -113,17 +113,6 @@ _Static_assert(LS_FORMAT_WORK(1) == LS_VERIFY_WORK(1) && LS_FORMAT_WORK(1 << 24)
 #endif
 
 /* --- The format, as ls_format_load keeps it --------------------------------------- */
-
-#define SEAL 0x6c73666dU   /* set only once the verifier has accepted the bytes */
-
-typedef struct {
-    const uint8_t   *bytes;
-    uint32_t         seal;
-    uint32_t         off[LSF_SECTIONS + 1];     /* each section's offset */
-    uint32_t         count[LSF_SECTIONS + 1];   /* and its records */
-    ls_verify_stacks most;                      /* rule 8: the most entries of each stack anything uses */
-    uint64_t         spare;                     /* twice the largest TYPE: see ls_unit_needs */
-} format;
 
 _Static_assert(sizeof(format) <= sizeof(ls_format) && _Alignof(format) <= _Alignof(ls_format),
                "ls_format holds the format's private part");
@@ -314,10 +303,12 @@ static uint64_t round8(uint64_t n) { return (n + 7) & ~(uint64_t)7; }
 /* --- Failing ----------------------------------------------------------------------- */
 
 /* The parse fails, with the first reason only (docs/language.md, Errors):
- * inside an as, where the as is; the innermost rule running; and for CHECK,
- * the check, let or query whose code it was. ls_error's _reserved keeps
- * which CHECK record that is, plus 1, for ls_error_describe. WAIT isn't a
- * failure: the stream stops for input, and the instruction runs again. */
+ * inside an as, where the as is, else where it was found, but never past
+ * the bytes there (a hostile ALT's depth looks further); the innermost rule
+ * running; and for CHECK, the check or let whose code it was: `check` its
+ * number if it's named, and _reserved which CHECK record that is, plus 1,
+ * for ls_error_describe. WAIT isn't a failure: the stream stops for input,
+ * and the instruction runs again. */
 static bool fail(engine *e, uint32_t reason, uint64_t offset) {
     if (e->failed) return false;
     if (reason == WAIT) {               /* what fails stops the instruction, so nothing fails after */
@@ -329,7 +320,7 @@ static bool fail(engine *e, uint32_t reason, uint64_t offset) {
     x->error = reason == LS_REASON_MEMORY ? LC_ERR_NOMEM
              : reason == LS_REASON_LIMIT || reason == LS_REASON_COUNT ? LC_ERR_MSGSIZE : LC_ERR_BADMSG;
     x->reason = reason;
-    x->offset = e->origin + (e->as_depth > 0 ? e->as_pos : offset);
+    x->offset = e->origin + (e->as_depth > 0 ? e->as_pos : offset < e->length ? offset : e->length);
     x->unit = e->unit;
     x->rule = x->check = LS_NONE;
     x->_reserved = 0;

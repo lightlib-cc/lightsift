@@ -771,6 +771,9 @@ static void put_func_name(reader *r, uint32_t k) {
     if (rec[18] == LSF_FN_AS) {
         put(r->out, "#");
         put_u64(r->out, k);
+    } else if (le(rec + 8, 4) == LSF_NONE32) {      /* names stripped: its number, as ls_error gives it */
+        put(r->out, "#");
+        put_u64(r->out, le(rec + 16, 2));
     } else {
         put_name_at(r, (uint32_t)le(rec + 8, 4));
     }
